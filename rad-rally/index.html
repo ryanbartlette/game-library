@@ -159,7 +159,7 @@ kbd{display:inline-grid;place-items:center;min-width:1.4em;height:1.4em;padding:
 // Built as a lean copy of the Initial Drift engine: its car handling, controller, cameras, engine and backfire
 // sound, gauges and tyre marks, in the three-thirds menu style.
 // ============================================================================
-const BUILD=2;
+const BUILD=3;
 import * as THREE from 'three';
 import {GLTFLoader} from './assets/lib/three/examples/jsm/loaders/GLTFLoader.js';
 import {buildStage} from './stage.js';
@@ -517,28 +517,32 @@ const marks=(()=>{const MAX=8000,V=MAX*4,P=new Float32Array(V*3),Cl=new Float32A
 })();
 
 // ============================================================================
-// CAR PHYSICS · a grounded rally model (in the spirit of Dirt Rally), no scripted slides
-//  · the car is a rigid body on two axles (front, rear) with its own mass (1,270 kg) and yaw inertia; it moves by the
-//    forces the tyres make, nothing else, so a slide only ever comes from what you do with the pedals and the wheel
-//  · weight transfer: braking loads the front (it bites, the rear goes light), the gas loads the rear; lift off or brake
-//    while turning in and the car rotates, get back on the power and the rear settles
-//  · loose-surface tyres: grip builds to a broad, soft peak at a big slip angle (~14°) and falls away only a little past
-//    it, so the car slides progressively and can be held on the throttle and caught with countersteer
-//  · each axle shares its grip between driving / braking and cornering (a friction circle): wheelspin or locked wheels
-//    take cornering grip away; the handbrake locks the rear wheels
-//  · the 22B's drivetrain: turbo flat-four torque curve, 5-speed gearbox with its real ratios, 50/50 four-wheel drive
-//  · surfaces: dirt road (grip 0.85) and grass off the road (0.62, and it drags)
+// CAR PHYSICS · rebuilt from scratch on Marco Monster's "Car Physics for Games" (the bicycle model), tuned for a
+// light, grippy, quick-steering rally car in the spirit of Art of Rally
+//  · two axles. Each axle's sideways grip is linear in its slip angle up to a cap (grip × the load on that axle),
+//    with no drop past the cap, so a slide never runs away on its own and is easy to catch
+//  · weight moves forward under braking / lifting and back under power, and grip follows the load: lift off or brake
+//    as you turn in and the lighter rear lets the tail rotate; power on and the car squats and straightens
+//  · each axle shares its grip between driving / braking and cornering, so wheelspin and locked wheels cost cornering;
+//    the handbrake locks the rears and drops their sideways grip, which swings the car round hairpins
+//  · below walking pace the tyre maths has no meaning, so the car follows its wheels there (pure geometry)
+//  · drivetrain: the 22B's turbo flat-four torque curve, 5-speed box with its real ratios, 45/55 four-wheel drive
+// Tuning, all in CARP: muDirt / muGrass = grip; cs = how sharply the tyres bite (cornering stiffness per unit load);
+// csR / csF balance (above 1 = more stable rear); Iz = how quickly the car rotates (lower is quicker); h = how much the
+// weight moves (higher = more lift-off rotation); maxLock / lockSpd = steering lock and how it eases with speed;
+// steerRate = how fast the keys wind the wheel on; hbGrip = rear grip left with the handbrake on
 // ============================================================================
-const phys={x:0,y:0,z:0,yaw:0,speed:0,side:0,r:0,steer:0,vis:0,rpm:900,gear:1,shift:0,sg:0,sb:0,crest:1,slopePrev:0,hint:0,s:0,revT:0,off:0,push:0,latA:0,accel:0,ax:0,clutch:0};
+const phys={x:0,y:0,z:0,yaw:0,speed:0,side:0,r:0,steer:0,vis:0,rpm:900,gear:1,shift:0,sg:0,sb:0,crest:1,slopePrev:0,hint:0,s:0,revT:0,off:0,push:0,latA:0,accel:0,ax:0};
 const DS={beta:0};
-const CARP={m:1270,Iz:2050,a:1.22,b:1.30,h:.52,rw:.31,ratios:[3.5,3.083,2.062,1.545,1.151,.825],fd:4.444,eff:.86,
- brake:16000,bias:.62,cd:.42,crr:9,Bf:15,Br:21,C:1.2,alphaF:.25,lockK:1.1,lockA:.85,clampK:.85,yawK:1.05,yawD:.15,ueMin:5,muDirt:.85,muGrass:.62,maxLock:.58};
+const CARP={m:1150,Iz:1500,a:1.18,b:1.34,h:.5,rw:.31,ratios:[3.5,3.083,2.062,1.545,1.151,.825],fd:4.444,eff:.86,rearDrive:.55,
+ brake:15000,bias:.64,cd:.42,crr:9,cs:9,csR:1.3,muDirt:1.1,muGrass:.78,maxLock:.6,lockSpd:32,steerRate:5,hbGrip:.4,yawDamp:.15};
 const KMH=3.6,MAXV=70;
 const torque=rpm=>{const r=clamp(rpm,800,7900);return r<2200?150+(r-800)/1400*90:r<3600?240+(r-2200)/1400*120:r<5600?360-(r-3600)/2000*20:r<7400?340-(r-5600)/1800*90:250-(r-7400)/500*250};
 const wheelRpm=u=>Math.abs(u)/CARP.rw*60/(2*Math.PI);
-function placeAtStart(){const i=stage.startS-5,h=stage.H[i];Object.assign(phys,{x:stage.X[i],z:stage.Z[i],yaw:h,speed:0,side:0,r:0,steer:0,vis:0,rpm:900,gear:1,shift:0,sg:0,sb:0,crest:1,slopePrev:0,hint:i,s:i,revT:0,off:0,push:0,accel:0,ax:0,clutch:0});
+function placeAtStart(){const i=stage.startS-5,h=stage.H[i];Object.assign(phys,{x:stage.X[i],z:stage.Z[i],yaw:h,speed:0,side:0,r:0,steer:0,vis:0,rpm:900,gear:1,shift:0,sg:0,sb:0,crest:1,slopePrev:0,hint:i,s:i,revT:0,off:0,push:0,accel:0,ax:0});
  phys.y=stage.height(phys.x,phys.z,i);DS.beta=0}
-const tyre=(alpha,Fz,mu,B)=>-mu*Fz*Math.sin(CARP.C*Math.atan(B*alpha));   // lateral force, opposing the slip
+// Monster's tyre: force grows with slip angle, then holds at the cap
+const latForce=(alpha,stiff,cap)=>clamp(-stiff*alpha,-cap,cap);
 function stepPhysics(dt,live){
  const P=phys,C=CARP,usePad=window.__padActive,g=9.81,L=C.a+C.b;
  const gasIn=live?(window.__padGas!=null?window.__padGas:(keys.KeyW?1:0)):0;
@@ -546,74 +550,62 @@ function stepPhysics(dt,live){
  const hand=live&&!!keys.Space;
  const input=live?(window.__padSteer!=null?clamp(window.__padSteer):(keys.KeyA?1:0)-(keys.KeyD?1:0)):0;
  const n=stage.nearest(P.x,P.z,P.hint);P.hint=n.i;
- const off=smooth01((n.d-W+.25)/1.1);P.off=off;const mu=(C.muDirt+(C.muGrass-C.muDirt)*off);
- P.sg+=(gasIn-P.sg)*Math.min(1,dt*(usePad?30:6));P.sb+=(brkIn-P.sb)*Math.min(1,dt*(usePad?30:8));
+ const off=smooth01((n.d-W+.25)/1.1);P.off=off;const mu=C.muDirt+(C.muGrass-C.muDirt)*off;
+ P.sg+=(gasIn-P.sg)*Math.min(1,dt*(usePad?30:8));P.sb+=(brkIn-P.sb)*Math.min(1,dt*(usePad?30:10));
  let u=P.speed,v=P.side,r=P.r;const spd=Math.hypot(u,v);
- // ---- steering: the pad's stick sets the angle; the keys wind it on and off smoothly. Less lock at speed on the keys
- // the lock shrinks with speed to roughly what the grip can use (full input ≈ the front tyres at their limit), like a driver's hands would
- const ug=Math.max(spd,1),lock=Math.min(C.maxLock,L*mu*g/(ug*ug)*C.lockK+C.alphaF*C.lockA);
- // steering against a slide gets the extra lock it needs to catch it
- const cs=input*r<0?Math.min(C.maxLock,lock+Math.abs(Math.atan2(v,Math.max(Math.abs(u),1)))):lock;
- const tgt=input*cs,rate=window.__padSteer!=null?14:(input&&Math.sign(input)===Math.sign(P.steer||input)?2.6:5.5);
- P.steer+=clamp(tgt-P.steer,-rate*dt*C.maxLock,rate*dt*C.maxLock);if(window.__padSteer!=null)P.steer+=(tgt-P.steer)*Math.min(1,dt*14);
- // and the front wheels never point much more than the tyres' peak slip away from where the front axle is actually going,
- // so a held input can't push the nose past grip into a slide by itself (and a slide leaves room to countersteer)
- const bf=Math.atan2(v+C.a*r,Math.max(Math.abs(u),3))*(Math.sign(u)||1),aw=clamp((spd-6)/8,0,1);
- let delta=aw>0?P.steer+(clamp(P.steer,bf-C.alphaF*C.clampK,bf+C.alphaF*C.clampK)-P.steer)*aw:P.steer;
- // and once the car is already turning as fast as the grip allows, more steering into the turn just scrubs (it doesn't snap the tail out)
- const rCap=mu*g/Math.max(Math.abs(u),5)*C.yawK;
- if(aw>0&&!hand&&Math.abs(r)>rCap&&Math.sign(delta-bf)===Math.sign(r))delta=bf+(delta-bf)*Math.max(.15,1-(Math.abs(r)-rCap)/(rCap*.35)*aw);
- // ---- slope and crests
+ // ---- steering: the stick sets the wheel angle directly; the keys wind it on quickly and let it go faster.
+ // The lock eases with speed like a quicker steering ratio, so a full input is usable at any speed
+ const lock=C.maxLock/(1+spd/C.lockSpd),tgt=input*lock;
+ if(window.__padSteer!=null)P.steer+=(tgt-P.steer)*Math.min(1,dt*18);
+ else{const rate=(input&&Math.sign(input)===Math.sign(P.steer||input)?C.steerRate:C.steerRate*1.8)*C.maxLock;P.steer+=clamp(tgt-P.steer,-rate*dt,rate*dt)}
+ const delta=P.steer;
+ // ---- slope and crests (a crest unloads the car, a dip loads it)
  const fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw);
  const ha=stage.height(P.x+fx*2.4,P.z+fz*2.4,P.hint),hb=stage.height(P.x-fx*2.4,P.z-fz*2.4,P.hint),slope=(ha-hb)/4.8;
  const slopeRate=(slope-P.slopePrev)/Math.max(.004,dt);P.crest+=(clamp(1-slopeRate*.08,.5,1.4)-P.crest)*Math.min(1,dt*12);P.slopePrev=slope;
- // ---- axle loads with weight transfer (the body's pitch lags a little behind the acceleration, like springs)
- const W0=C.m*g*P.crest,Ff0=W0*C.b/L,Fr0=W0*C.a/L,dW=clamp(C.m*P.ax*C.h/L,-.45*W0,.45*W0);
- const Fzf=Math.max(400,Ff0-dW),Fzr=Math.max(400,Fr0+dW);
+ // ---- axle loads: static split plus weight transfer from last step's acceleration (Monster's trick, smoothed like springs)
+ const W0=C.m*g*P.crest,dW=clamp(C.m*P.ax*C.h/L,-.4*W0,.4*W0);
+ const Fzf=W0*C.b/L-dW,Fzr=W0*C.a/L+dW;
  // ---- engine and gearbox (automatic: up at 7,100, down below 3,200 on the gas or 2,400 off it; R from a stop on the brake)
  P.shift=Math.max(0,P.shift-dt);
- if(P.gear===0){if(gasIn>0&&u>-.5){P.gear=1}}
+ if(P.gear===0){if(gasIn>0&&u>-.5)P.gear=1}
  else if(u<.4&&brkIn>.1&&gasIn<=0&&live){P.revT+=dt;if(P.revT>.4)P.gear=0}else P.revT=0;
  const ratio=C.ratios[P.gear]*C.fd;
  if(P.gear>0&&P.shift<=0){const rw=wheelRpm(u)*ratio;
-  if(P.gear<5&&rw>7100){P.gear++;P.shift=.25;pad.hit('up');if(live)flames.fire(.55+.3*Math.random())}
-  else if(P.gear>1&&wheelRpm(u)*C.ratios[P.gear-1]*C.fd<6600&&rw<(gasIn>.2?3200:2400)){P.gear--;P.shift=.18;pad.hit('down');if(live)flames.fire(.95+.3*Math.random())}}
+  if(P.gear<5&&rw>7100){P.gear++;P.shift=.22;pad.hit('up');if(live)flames.fire(.55+.3*Math.random())}
+  else if(P.gear>1&&wheelRpm(u)*C.ratios[P.gear-1]*C.fd<6600&&rw<(gasIn>.2?3200:2400)){P.gear--;P.shift=.16;pad.hit('down');if(live)flames.fire(.95+.3*Math.random())}}
  // the clutch slips off the line: the engine holds its revs while the car gets going
- const coupled=wheelRpm(u)*ratio;let rpmT=Math.max(coupled,P.gear<=1||P.gear===0?900+(gasIn>.05?2600+2400*P.sg:0)*clamp(1-coupled/3500,0,1):0,900);
+ const coupled=wheelRpm(u)*ratio;let rpmT=Math.max(coupled,P.gear<=1?900+(gasIn>.05?2600+2400*P.sg:0)*clamp(1-coupled/3500,0,1):0,900);
  const limiter=rpmT>7650;if(limiter)rpmT=7650;
  P.rpm+=(rpmT-P.rpm)*(1-Math.exp(-dt*(P.shift>0?14:10)));
  const throttle=P.shift>0?0:P.sg*(limiter&&Math.random()<.5?0:1);
  let Fdrive=torque(P.rpm)*ratio*C.eff/C.rw*throttle*(P.gear===0?-1:1);
- // engine braking off the gas
- if(throttle<.05&&P.gear>0&&u>1)Fdrive-=Math.min(2200,(P.rpm/7000)*1800)*(ratio/10);
- // ---- brakes and handbrake (they always act against the wheels' rolling direction)
- const sgnU=Math.sign(u)||1,Fb=C.brake*P.sb*(P.gear===0&&brkIn>0?0:1);
- let Fxf=Fdrive*.5-(Math.abs(u)>.05?sgnU*Fb*C.bias:0),Fxr=Fdrive*.5-(Math.abs(u)>.05?sgnU*Fb*(1-C.bias):0);
- if(hand&&Math.abs(u)>.3)Fxr=-sgnU*.92*mu*Fzr;
- // ---- tyres: slip angles from the axle's own sideways speed; the friction circle shares grip with Fx
- const ue=Math.max(Math.abs(u),C.ueMin);
+ if(throttle<.05&&P.gear>0&&u>1)Fdrive-=Math.min(2200,(P.rpm/7000)*1800)*(ratio/10);   // engine braking
+ // ---- wheel forces along the car: drive split front / rear, brakes against the rolling direction, handbrake locks the rears
+ const sgnU=Math.sign(u)||1,moving=Math.abs(u)>.05,Fb=C.brake*P.sb*(P.gear===0&&brkIn>0?0:1);
+ let Fxf=Fdrive*(1-C.rearDrive)-(moving?sgnU*Fb*C.bias:0),Fxr=Fdrive*C.rearDrive-(moving?sgnU*Fb*(1-C.bias):0);
+ const capF=mu*Fzf;
+ if(hand&&Math.abs(u)>.3)Fxr=-sgnU*.8*mu*Fzr;
+ // the brakes are proportioned like a real car's: on the pedal the rears stop short of locking (only the handbrake locks them)
+ if(!hand){const bR=Fdrive*C.rearDrive-Fxr,lim=mu*Fzr*.72;if(Math.abs(bR)>lim)Fxr=Fdrive*C.rearDrive-Math.sign(bR)*lim}
+ Fxf=clamp(Fxf,-capF,capF);Fxr=clamp(Fxr,-mu*Fzr,mu*Fzr);
+ // ---- sideways: Monster's slip angles, then each axle's cap shrinks by what driving / braking already uses
+ const ue=Math.max(Math.abs(u),.5);
  const af=Math.atan2(v+C.a*r,ue)-delta*sgnU,ar=Math.atan2(v-C.b*r,ue);
- const capF=mu*Fzf,capR=mu*Fzr;
- // the brakes are proportioned like the real car's: the fronts can just about lock, the rears never lock on the pedal alone (only the handbrake does that)
- if(P.sb>.02&&!hand){const bF=Fdrive*.5-Fxf,bR=Fdrive*.5-Fxr;Fxf=Fdrive*.5-Math.sign(bF)*Math.min(Math.abs(bF),capF*.93);Fxr=Fdrive*.5-Math.sign(bR)*Math.min(Math.abs(bR),capR*.8)}
- Fxf=clamp(Fxf,-capF,capF);Fxr=clamp(Fxr,-capR,capR);
- let Fyf=tyre(af,Fzf,mu,C.Bf)*Math.sqrt(Math.max(.05,1-(Fxf/capF)**2)),Fyr=tyre(ar,Fzr,mu,C.Br)*Math.sqrt(Math.max(.05,1-(Fxr/capR)**2));
- if(hand&&Math.abs(u)>.3)Fyr*=.4;
- // ---- forces on the body (car frame: x forward, y left)
+ const left=(Fx,cap)=>cap*Math.sqrt(Math.max(.1,1-(Fx/Math.max(cap,1))**2));
+ const Fyf=latForce(af,C.cs*Fzf,left(Fxf,capF)),Fyr=latForce(ar,C.cs*C.csR*Fzr,hand&&Math.abs(u)>.3?mu*Fzr*C.hbGrip:left(Fxr,mu*Fzr));
+ // ---- body
  const cd=Math.cos(delta),sd=Math.sin(delta);
  const drag=C.cd*u*Math.abs(u)+C.crr*(1+3.5*off)*u+(spd<.6&&throttle<.05?C.m*2*u:0);
  const Fx=Fxf*cd-Fyf*sd+Fxr-drag-C.m*g*slope;
  const Fy=Fyf*cd+Fxf*sd+Fyr;
- // a sliding car's tyres scrub sideways, which also resists the body's spin: it settles instead of swinging like a pendulum
- const slide=clamp((Math.abs(Math.atan2(v,Math.max(Math.abs(u),1)))-.08)/.3,0,1);
- const Mz=C.a*(Fyf*cd+Fxf*sd)-C.b*Fyr-mu*W0*C.yawD*r*(hand?.15:.35+.65*slide);
- let du=Fx/C.m+v*r,dv=Fy/C.m-u*r,dr=Mz/C.Iz;
- u+=du*dt;v+=dv*dt;r+=dr*dt;
- // at a crawl the tyres just stop the car sliding (the slip-angle maths has no meaning near zero speed)
- if(Math.abs(u)<2.5){const k=Math.exp(-dt*6*(1-Math.abs(u)/2.5));v*=k;r=r*k+(u*Math.tan(delta)/L)*(1-k)}
+ const Mz=C.a*(Fyf*cd+Fxf*sd)-C.b*Fyr-C.yawDamp*mu*W0*r;
+ u+=(Fx/C.m+v*r)*dt;v+=(Fy/C.m-u*r)*dt;r+=Mz/C.Iz*dt;
+ // ---- at a crawl the car simply follows its wheels (blends in below 3 m/s)
+ const kin=clamp(1-Math.abs(u)/3,0,1);if(kin>0){r+=(u*Math.tan(delta)/L-r)*kin*Math.min(1,dt*20);v+=(0-v)*kin*Math.min(1,dt*20)}
  if(P.gear===0)u=Math.max(u,-9);else if(u<0&&gasIn<=0&&brkIn>0)u=Math.min(0,u+12*dt);
  if(!live&&game.finished&&u<.3)u=Math.max(0,u*Math.exp(-dt*4));
- P.ax+=((Fx/C.m)-P.ax)*Math.min(1,dt*7);
+ P.ax+=((Fx/C.m)-P.ax)*Math.min(1,dt*8);
  // ---- move
  P.yaw+=r*dt;const yx=-Math.sin(P.yaw),yz=-Math.cos(P.yaw),lx=-Math.cos(P.yaw),lz=Math.sin(P.yaw);
  P.x+=(yx*u+lx*v)*dt;P.z+=(yz*u+lz*v)*dt;
@@ -624,7 +616,8 @@ function stepPhysics(dt,live){
  P.x=clamp(P.x,TB.minX+30,TB.maxX-30);P.z=clamp(P.z,TB.minZ+30,TB.maxZ-30);
  P.speed=u;P.side=v;P.r=r;P.y=stage.height(P.x,P.z,P.hint);
  const n2=stage.nearest(P.x,P.z,P.hint);P.hint=n2.i;if(n2.s>P.s-25&&n2.s<P.s+40)P.s=Math.max(P.s,n2.s);
- P.accel=P.ax;P.latA=-(u*r);DS.beta=Math.abs(u)>2?Math.atan2(v,Math.abs(u)):0;P.push=clamp((Math.abs(af)-.26)/.2,0,1)*(Math.abs(af)>Math.abs(ar)?1:0);
+ P.accel=P.ax;P.latA=-(u*r);DS.beta=Math.abs(u)>2?Math.atan2(v,Math.abs(u)):0;
+ P.push=Math.abs(Fyf)>=capF*.98&&Math.abs(af)>Math.abs(ar)?clamp((Math.abs(af)*C.cs-mu)/mu,0,1):0;
  window.__feel={v:P.speed,rpm:P.rpm,gas:P.sg,brk:P.sb,hand,beta:DS.beta,off:off>.5,push:P.push};
  return {gasIn,brkIn,hand,n:n2};
 }
