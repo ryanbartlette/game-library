@@ -3962,7 +3962,7 @@ function updateMiniMap(){const __mk=6.83/(window.M_PER_INDEX||6.83);
  if(window.__shadowDot){const [sx,sy]=pt(window.__shadowDot);c.save();c.shadowBlur=5;c.shadowColor='#ffffff';c.fillStyle='#f4f4f4';c.strokeStyle='#1b1b1b';c.lineWidth=2;c.beginPath();c.arc(sx,sy,5.5,0,Math.PI*2);c.fill();c.stroke();c.restore()}
 }
 
-window.__BUILD='BUILD 6';
+window.__BUILD='BUILD 7';
 // AE86 Sprinter Trueno (panda two-tone) — procedural model.
 // Front is -Z, right is +X, ground at y=0 (tyre contact). Length 4.46, width ~1.82, height 1.41.
 // buildAE86(THREE, M) -> { root, wheels, popups, headLenses, tailLamps, setPopups(t), update(dt,speed,steer) }
@@ -9190,7 +9190,7 @@ const animeAudio=(()=>{
    const tH=(W[0]+W[1]+W[2]+W[3])/4,tPb=Math.atan2((W[0]+W[1])/2-(W[2]+W[3])/2,2*HB),tRb=Math.atan2((W[1]+W[3])/2-(W[0]+W[2])/2,2*HT),K=190,Cd=11.5;
    bhv+=((tH-bh)*K-bhv*Cd)*st;bh+=bhv*st;bpv+=((tPb-bp)*K-bpv*Cd)*st;bp+=bpv*st;brv+=((tRb-br)*K*1.2-brv*Cd)*st;br+=brv*st;
    bh=Math.max(-.06,Math.min(.06,bh));bp=Math.max(-.035,Math.min(.035,bp));br=Math.max(-.035,Math.min(.035,br));
-   if(RPo){bh=RPo.heave;bp=br=0;for(let k=0;k<4;k++)W[k]=RPo.wheel[k]}   /* the springs did it: heave, and a wheel left hanging in the air */
+   if(RPo){bh=RPo.heave;bp=br=0;for(let k=0;k<4;k++)W[k]=RPo.wheel[k]}window.__bumpRP=!!RPo;   /* the springs did it: heave, and a wheel left hanging in the air */
    window.__bumpW=W;window.__bumpBody=[bh,bp,br];
   }else{
   const targetRoll=-steer*Math.min(Math.abs(speed)/24,1)*.03-sideVel*.008+(1-crestLoad)*.015;   // small lean only, so the tyres stay planted
@@ -9214,7 +9214,7 @@ const animeAudio=(()=>{
      if(!s){s=new THREE.Group();s.name='wheelSusp';s.matrixAutoUpdate=false;g0.parent.add(s);map.set(g0.parent,s)}s.add(g0)}M.__susp=[...map.entries()]}
    eC.set(-(bodyPitch+bp),0,-(bodyRoll+br),'ZYX');qC.setFromEuler(eC);
    const sc=M.root.scale.x||1,W=window.__bumpW;
-   M.root.updateWorldMatrix(true,false);_ri.copy(M.root.matrixWorld).invert();_S.compose(_t.set(0,-bh/sc,0),qC,_one);
+   M.root.updateWorldMatrix(true,false);_ri.copy(M.root.matrixWorld).invert();if(window.__bumpRP)_S.identity();else _S.compose(_t.set(0,-bh/sc,0),qC,_one);   /* rally: the wheels ride with the body, moved only by their own travel */
    for(const [par,s] of M.__susp){par.updateWorldMatrix(false,false);_P.multiplyMatrices(_ri,par.matrixWorld);_Pi.copy(_P).invert();
     s.matrix.multiplyMatrices(_Pi,_S).multiply(_P);s.matrixWorldNeedsUpdate=true;s.userData.upK=_t.set(0,1,0).transformDirection(_Pi).y*(1/_Pi.getMaxScaleOnAxis()||1)}
    // each wheel rides its own bit of road: the body's heave is taken back out and the bump under that wheel put in
@@ -9794,7 +9794,7 @@ const __slideNow=()=>{try{return Math.abs((window.__driftState&&__driftState.bet
     const x=p.x+sx*hw,z=p.z+sz*hw,top=p.y+.1+bank(x,z);
     const g1=G.HM(x+sx*.6,z+sz*.6),g2=G.HM(x+sx*1.6,z+sz*1.6),gnd=Math.min(g1,g2);
     const gap=top-gnd;
-    if(gap>.3){const bot=gnd-.6;const k=P.length/3;P.push(x,top,z,x,bot,z);UV.push(i*.25,0,i*.25,(top-bot)/4);
+    if(gap>.3){const bot=gnd-.6;const k=P.length/3;if(window.__RALLY){const o=gap*1.5+.8,bx=x+sx*o,bz=z+sz*o;P.push(x,top-.04,z,bx,G.HM(bx,bz)-.25,bz)}else P.push(x,top,z,x,bot,z);UV.push(i*.25,0,i*.25,(top-bot)/4);   /* (Rad Rally build 7) a sloped earth fill down to the ground, not a wall: a wall's top edge read as a dark line along the road */
      if(prev!=null&&prev===i-1){const a=k-2;I.push(a,a+1,k,a+1,k+1,k)}prev=i}else prev=null}}
   // (467) where the road simply stops (the top of a pass with no road beyond), close the end too: a face across the full
   // width, shoulder to shoulder, down into the ground, so the asphalt never ends in mid-air
@@ -9805,7 +9805,7 @@ const __slideNow=()=>{try{return Math.abs((window.__driftState&&__driftState.bet
   for(let q=0;q<I.length;q+=6)faces++;
   if(!faces){window.__skirt={faces:0};return}
   const c=document.createElement('canvas');c.width=64;c.height=64;{const g=c.getContext('2d');g.fillStyle=window.__RALLY?(/[?&]wx=snow/.test(location.search)?'#d9dde2':'#6e5a44'):'#7a766e';g.fillRect(0,0,64,64);let s=5;   /* (Rad Rally) a gravel road's bank is earth, not concrete */const r=()=>((s=(s*16807)%2147483647)/2147483647);
-   for(let k=0;k<120;k++){g.fillStyle=r()<.5?'rgba(60,57,52,.25)':'rgba(150,146,138,.2)';g.fillRect(r()*64,r()*64,1+r()*3,1+r()*3)}g.fillStyle='rgba(50,48,44,.5)';g.fillRect(0,0,64,2);g.fillRect(0,0,2,64)}
+   for(let k=0;k<120;k++){g.fillStyle=r()<.5?'rgba(60,57,52,.25)':'rgba(150,146,138,.2)';g.fillRect(r()*64,r()*64,1+r()*3,1+r()*3)}if(!window.__RALLY){g.fillStyle='rgba(50,48,44,.5)';g.fillRect(0,0,64,2);g.fillRect(0,0,2,64)}}
   const tx=new THREE.CanvasTexture(c);tx.wrapS=tx.wrapT=THREE.RepeatWrapping;
   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(P,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(UV,2));geo.setIndex(I);geo.computeVertexNormals();
   const m=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({map:tx,side:THREE.DoubleSide,fog:true}));m.name='roadSkirt';m.userData.keep=true;m.frustumCulled=false;tougeWorld.add(m);
@@ -14713,8 +14713,8 @@ const animeArcade=window.animeArcade=(()=>{
   A.whine.g.gain.setTargetAtTime(live&&v>1.5?(rev?.03:gear<=2?.014*(.4+.6*g):.006*g):0,t,.05);
   // exhaust crackle: lifting off at high revs, a few pops and bangs over half a second (more after a big rev)
   {const hb=!!(D.hand||(typeof keys!=='undefined'&&keys.Space));if(live&&hb&&lastGas>.5&&g<.2&&rpm>3600&&v<=8){const n=2+Math.floor(Math.random()*3);for(let i=0;i<n;i++)popQ.push(performance.now()+30+Math.random()*420)}}   // (450) donuts: blip the throttle on the handbrake and lift, and it bangs
-  if(live&&lastGas>.6&&g<.2&&rpm>4300&&v>8){const n=2+Math.floor(Math.random()*3+(rpm-4300)/1500);for(let i=0;i<n;i++)popQ.push(performance.now()+40+Math.random()*520)}
-  if(live&&g<.1&&rpm>3800&&v>12&&Math.random()<dt*1.2)popQ.push(performance.now()+Math.random()*80);   // the odd crackle on the overrun
+  if(live&&lastGas>.6&&g<.2&&rpm>4300&&v>8&&(!window.__RALLY||(rpm>5200&&Math.random()<.4))){const n=2+Math.floor(Math.random()*3+(rpm-4300)/1500);for(let i=0;i<n;i++)popQ.push(performance.now()+40+Math.random()*520)}
+  if(live&&g<.1&&rpm>3800&&v>12&&Math.random()<dt*(window.__RALLY?.35:1.2))popQ.push(performance.now()+Math.random()*80);   // the odd crackle on the overrun
   const now=performance.now();popQ=popQ.filter(at=>{if(at>now)return true;if(live){try{window.__exFlame?__exFlame(car,.75+Math.min(.6,Math.max(0,(rpm-4300)/3000))+Math.random()*.25):bang(1)}catch(e){}}return false});   /* (build 402) every pop shoots a flame out of the exhaust */
   // a chirp from the rears on a hard 1-2 shift
   if(live&&gear===2&&lastGear===1&&g>.85&&v<22)burst(.14,2600,.12,3);
@@ -16121,7 +16121,7 @@ requestAnimationFrame(frame);
   const n=centers.length,raw=[new Uint8Array(n),new Uint8Array(n)];
   for(let i=0;i<n;i++){const p=centers[i],s=side(i),w=wide(i);
    for(const sg of [-1,1]){let mn=1e9;for(let d=R.BAND;d<=R.BAND+12;d+=1.5){const x=p.x+s.x*sg*(d+w),z=p.z+s.z*sg*(d+w);mn=Math.min(mn,HM(x,z)-(p.y+bank(x,z)))}
-    if(mn<-4)raw[sg>0?1:0][i]=1}}
+    if(mn<-10)raw[sg>0?1:0][i]=1}}   /* (build 7) only a real cliff (10 m down within 12 m) keeps a rail */
   // grow each drop a little either way (the rail starts before the edge does), and drop the odd stray sample
   const out=[new Uint8Array(n),new Uint8Array(n)],m=window.M_PER_INDEX||1.6,grow=Math.round(16/m),minRun=Math.max(2,Math.round(3/m));
   for(let k=0;k<2;k++){const a=raw[k];let i=0;while(i<n){if(!a[i]){i++;continue}let j=i;while(j<n&&a[j])j++;if(j-i>=minRun)for(let q=Math.max(0,i-grow);q<Math.min(n,j+grow);q++)out[k][q]=1;i=j}}
@@ -16544,26 +16544,26 @@ requestAnimationFrame(frame);
  // (fraction of the load); brake: brake strength on this surface
  const SURF0={
   tarmac:{grip:1,   aP:6.5, kP:.10,C:1.75,roll:.012,brake:1},
-  gravel:{grip:.65, aP:11,  kP:.17,C:1.35,roll:.025,brake:.85},
+  gravel:{grip:.78, aP:9,   kP:.17,C:1.2, roll:.022,brake:.9},   // (build 7) arcade baseline: more bite, a gentler fall-off past the peak so slides hold
   mud:   {grip:.5,  aP:13,  kP:.2, C:1.3, roll:.04, brake:.75},
   snow:  {grip:.4,  aP:14,  kP:.22,C:1.25,roll:.035,brake:.65},
   ice:   {grip:.25, aP:8,   kP:.12,C:1.5, roll:.01, brake:.5},
   verge: {grip:.5,  aP:12,  kP:.2, C:1.3, roll:.09, brake:.75}};
  // ---------------------------------------------------------------- the car (22B numbers; the Evos adjust below)
  const CAR0={
-  mass:1270,cgH:.52,a:1.20,b:1.32,track:1.48,Iz:1900,Ip:1650,Ir:480,R:.31,Iw:1.2,
-  mu0:1.1,loadSens:.08,relax:.35,
-  split:.40,lsdF:15,lsdC:45,lsdR:55,
-  kF:30000,kR:28000,cF:3300,cR:3000,arbF:9000,arbR:6000,travel:.17,
-  lock:30,lockSpd:30,steerRate:2.6,steerBack:4,
-  brake:950,bias:.68,hand:2600,Ie:.18,
-  power:1,drag:.42,
+  mass:1270,cgH:.52,a:1.20,b:1.32,track:1.48,Iz:1350,Ip:1650,Ir:480,R:.31,Iw:1.2,
+  mu0:1.1,loadSens:.12,relax:.25,
+  split:.32,lsdF:12,lsdC:25,lsdR:40,
+  kF:30000,kR:28000,cF:3300,cR:3000,arbF:7000,arbR:9500,travel:.17,
+  lock:38,lockSpd:70,steerRate:5,steerBack:7,
+  brake:950,bias:.62,hand:3400,assist:.45,Ie:.18,
+  power:1.15,drag:.42,
   gears:[3.083,2.062,1.545,1.151,.825],fd:4.444,rev:3.5,eff:.88,idle:950,red:7600,
   torque:[[0,150],[1000,185],[2000,265],[3000,345],[3500,363],[4000,360],[5000,348],[6000,330],[6500,310],[7000,282],[7600,245],[8000,200]]};
  const CARS={imp:{},
   evo3:{mass:1260,a:1.17,b:1.34,gears:[2.785,1.950,1.407,1.031,.761],fd:4.529,torque:[[0,140],[1000,170],[2000,240],[3000,309],[4000,305],[5000,300],[6000,296],[6250,290],[7000,262],[7600,230],[8000,190]]},
-  evo4:{mass:1360,a:1.20,b:1.31,Iz:2000,gears:[2.785,1.950,1.407,1.031,.720],fd:4.529,torque:[[0,150],[1000,185],[2000,270],[3000,373],[4000,365],[5000,340],[6000,315],[6500,305],[7000,280],[7600,245],[8000,200]]}};
- const LS='radRallyTune';let saved={};try{saved=JSON.parse(localStorage.getItem(LS)||'{}')}catch(e){}
+  evo4:{mass:1360,a:1.20,b:1.31,Iz:1420,gears:[2.785,1.950,1.407,1.031,.720],fd:4.529,torque:[[0,150],[1000,185],[2000,270],[3000,373],[4000,365],[5000,340],[6000,315],[6500,305],[7000,280],[7600,245],[8000,200]]}};
+ const LS='radRallyTune7';   /* (build 7) new key: the arcade baseline replaces anything saved before */let saved={};try{saved=JSON.parse(localStorage.getItem(LS)||'{}')}catch(e){}
  const SURF={};for(const k in SURF0)SURF[k]={...SURF0[k],...((saved.surf||{})[k]||{})};
  const TUNE={...CAR0,...(saved.car||{})};
  const carKey=()=>{try{return animeCars.player.name||'imp'}catch(e){return 'imp'}};
@@ -16620,7 +16620,7 @@ requestAnimationFrame(frame);
   S.delta=stIn*lock;
   const gas=keys.KeyW||keys.ArrowUp,brk=keys.KeyS||keys.ArrowDown,hand=!!keys.Space;
   const gT=gas?(window.__padGas!=null?__padGas:1):0,bT=brk?(window.__padBrake!=null?__padBrake:1):0;
-  smoothedGas+=(gT-smoothedGas)*Math.min(1,dt*(window.__padActive?40:9));smoothedBrake+=(bT-smoothedBrake)*Math.min(1,dt*(window.__padActive?40:7));
+  smoothedGas+=(gT-smoothedGas)*Math.min(1,dt*(window.__padActive?40:22));smoothedBrake+=(bT-smoothedBrake)*Math.min(1,dt*(window.__padActive?40:22));
   return {gas:!!gas,brk:!!brk,hand,thr:smoothedGas,bk:smoothedBrake}}
  // ---------------------------------------------------------------- one step of the car
  function sim(h,I){const T=TUNE,m=T.mass,X=WX(),Yw=WY(),Lb=T.a+T.b,c0=cs();
@@ -16646,7 +16646,7 @@ requestAnimationFrame(frame);
   const lf=clamp(T.lsdF*(S.wh[1]-S.wh[0]),-500,500),lr=I.hand?0:clamp(T.lsdR*(S.wh[3]-S.wh[2]),-700,700);
   const Td=[Tf/2+lf/2,Tf/2-lf/2,Tr/2+lr/2,Tr/2-lr/2];
   // brakes: the pedal (front-biased), the handbrake on the rears
-  const bF=T.brake*I.bk*(S.gear<0?0:1),bR=T.brake*(1-T.bias)/T.bias*I.bk*(S.gear<0?0:1);
+  const pedal=S.gear<0?I.thr:I.bk,bF=T.brake*pedal,bR=T.brake*(1-T.bias)/T.bias*pedal;   /* (build 7) in reverse the gas is the brake, so you stop backing up at once */
   const Tb=[bF,bF,bR,bR];
   if(I.hand){Tb[2]+=T.hand;Tb[3]+=T.hand}
   // ---- suspension: spring + damper + anti-roll bar per corner → the load on each tyre
@@ -16692,6 +16692,9 @@ requestAnimationFrame(frame);
   const slF=Math.atan2((S.gy[0]+S.gy[1])/2-(S.gy[2]+S.gy[3])/2,Lb),slR=Math.atan2((S.gy[0]+S.gy[2])/2-(S.gy[1]+S.gy[3])/2,T.track);
   if(anyGround){Fxt-=m*g*Math.sin(slF);Fyt+=m*g*Math.sin(slR)}
   // ---- the body in the plane (Monster's equations in the car's own frame)
+  // (build 7) arcade baseline: a slide assist. Past ~11 deg of body slip a yaw torque pulls the nose back toward where the
+  // car is going (and damps the spin rate), so a slide you start can be held and caught. 0 = none (pure physics).
+  if(T.assist>0&&S.vx>3){const beta=Math.atan2(S.vy,S.vx),ex=Math.sign(beta)*Math.max(0,Math.abs(beta)-.2);Mz+=-T.assist*T.Iz*(7*ex+1.2*S.w*Math.min(1,Math.abs(beta)/.3)*(Math.sign(S.w)===-Math.sign(beta)?0:1))}
   if(anyGround){const ux=S.vx;S.vx+=(Fxt/m-S.vy*S.w)*h;S.vy+=(Fyt/m+ux*S.w)*h;S.w+=Mz/T.Iz*h}
   else{S.w*=Math.exp(-h*.3)}
   // standing still with no gas: parked (the tyres hold it)
@@ -16714,8 +16717,8 @@ requestAnimationFrame(frame);
  function gearbox(I,dt){const T=TUNE,n=T.gears.length,v=S.vx;
   const rpmIn=gq=>Math.abs(S.vx/T.R*T.gears[gq-1]*T.fd)*60/(2*Math.PI);   // from road speed (a spinning wheel doesn't hold a gear)
   // reverse: from (almost) a stop, hold the brake; forward again with the gas
-  if(S.gear>0&&v<.6&&I.brk&&!I.gas){S.revT=(S.revT||0)+dt;if(S.revT>.35){S.gear=-1;S.revT=0}}else S.revT=0;
-  if(S.gear<0){if(I.gas&&v>-.6)S.gear=1;gearNumber=1;window.__rev={on:S.gear<0};return}
+  if(S.gear>0&&v<1&&I.brk&&!I.gas){S.revT=(S.revT||0)+dt;if(S.revT>.12){S.gear=-1;S.revT=0}}else S.revT=0;
+  if(S.gear<0){if(I.gas&&v>-1)S.gear=1;gearNumber=1;window.__rev={on:S.gear<0};return}
   window.__rev=null;
   if(window.__manualOn&&__manualOn()){const q=window.__shiftReq||0;window.__shiftReq=0;
    if(q>0&&S.gear<n){S.gear++;S.shift=.14;window.__rumbleHit&&__rumbleHit('up',1)}
@@ -16770,7 +16773,7 @@ requestAnimationFrame(frame);
   driftAngle=Math.atan2(S.vy,Math.max(3,Math.abs(S.vx)));tractionSlip=0;
   roadRumble=Math.min(1.4,Math.abs(S.vx)/38+Math.abs(S.vy)/13);
   window.__steerN=S.delta/Math.max(.01,TUNE.lock*Math.PI/180);window.__latA=S.ay;window.__rpWheelSpin=spin;
-  const DS=window.__driftState;if(DS){DS.beta=driftAngle;DS.dir=0;DS.latch=false;DS.v=speed;DS.hand=I.hand}
+  const DS=window.__driftState;if(DS){DS.beta=driftAngle;DS.dir=0;DS.latch=false;DS.v=speed;DS.hand=I.hand;DS.gasv=I.thr}   /* (build 7) the exhaust pops read the gas from here: left at 0 it crackled all the time */
   // pos.y is the ground under the car (the camera and the rest follow it); the body rides above it
   const gm=(S.gy[0]+S.gy[1]+S.gy[2]+S.gy[3])/4,c0=cs(),bodyH=S.Y+(c0[0]+c0[1]+c0[2]+c0[3])/4;
   pos.y=Math.max(gm,bodyH);crestLoad=clamp((S.Fz[0]+S.Fz[1]+S.Fz[2]+S.Fz[3])/(TUNE.mass*g),.4,1.6);
@@ -16785,7 +16788,7 @@ requestAnimationFrame(frame);
   for(let k=0;k<3;k++)if(splitTimes[k]===null&&progress>=(stageFinishIndex)*(k+1)/3){splitTimes[k]=elapsed;document.getElementById('splitHud').textContent=k===2?'FINISH SPLIT · '+fmt(elapsed):'SPLIT '+(k+1)+' · '+fmt(elapsed)+'  |  NEXT '+(k+2)+'/3'}
   // the body's own motion, for the pose
   const c=cs();const gpit=Math.atan2((S.gy[0]+S.gy[1]-S.gy[2]-S.gy[3])/2,TUNE.a+TUNE.b),grol=Math.atan2((S.gy[0]+S.gy[2]-S.gy[1]-S.gy[3])/2,TUNE.track);
-  S.pose={heave:bodyH-gm,pitch:S.th-gpit,roll:-(S.ph-grol),ground:gm,wheel:[0,1,2,3].map(k=>Math.max(0,-S.c[k]))};
+  S.pose={heave:bodyH-gm,pitch:S.th-gpit,roll:-(S.ph-grol),ground:gm,wheel:[0,1,2,3].map(k=>Number.isFinite(S.c[k])?clamp(Math.max(S.c[k],-.06)-c[k],-.06-c[k],TUNE.travel):0)};   /* each wheel's travel in the body's own frame (+ = pushed up): on the ground it follows the road, in the air it hangs just past full droop and goes with the car */
   updateFinishState();updatePlayerVehiclePose(dt);if(S.surf.some(k=>k==='tarmac'))updatePlayerDriftVisuals(dt,I.hand&&Math.abs(speed)>1.5,onRoad);updateDrivingHud(dt)}
  // ---------------------------------------------------------------- the tuning panel (item 7 / 9): ` or F8
  let panel=null;
@@ -16794,7 +16797,7 @@ requestAnimationFrame(frame);
   ['power','Power ×',.5,1.8,.05],['split','Front torque share',0,1,.01],['lsdC','Centre diff lock',0,300,5],['lsdF','Front LSD',0,300,5],['lsdR','Rear LSD',0,300,5],
   ['kF','Front spring (N/m)',10000,90000,1000],['kR','Rear spring (N/m)',10000,90000,1000],['cF','Front damper',800,9000,100],['cR','Rear damper',800,9000,100],
   ['arbF','Front anti-roll',0,40000,500],['arbR','Rear anti-roll',0,40000,500],['travel','Bump travel (m)',.06,.3,.01],
-  ['lock','Steering lock (deg)',10,45,1],['lockSpd','Lock speed (m/s)',8,80,1],['steerRate','Key steer speed',.8,8,.1],['steerBack','Key return speed',.8,10,.1],
+  ['assist','Slide assist (0 = none)',0,1.5,.05],['lock','Steering lock (deg)',10,45,1],['lockSpd','Lock speed (m/s)',8,80,1],['steerRate','Key steer speed',.8,8,.1],['steerBack','Key return speed',.8,10,.1],
   ['brake','Brake torque',400,3500,50],['bias','Brake bias (front)',.4,.85,.01],['hand','Handbrake torque',500,5000,100],
   ['mu0','Tarmac grip μ',.6,1.6,.01],['loadSens','Load sensitivity',0,.3,.01],['relax','Tyre relaxation (m)',.05,1.5,.05]];
  const SROWS=[['grip','grip',.05,1.4,.01],['brake','brake',.1,1.5,.05],['aP','peak slip°',2,25,.5],['kP','peak spin',.04,.4,.01],['C','curve shape',1.05,1.95,.01],['roll','drag',0,.25,.005]];
