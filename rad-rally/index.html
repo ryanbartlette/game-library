@@ -1141,7 +1141,7 @@ const railMaterial=new THREE.MeshStandardMaterial({color:0xd3d8db,metalness:.52,
 for(const sideSign of [-1,1]){
  const v=[],ii=[];
  for(let i=0;i<=N;i+=2){const p=tougeCenters[i],t=tougeTangents[i],side=new THREE.Vector3(-t.z,0,t.x);for(const h of [.55,1.05]){const q=p.clone().addScaledVector(side,sideSign*(5.45+AW(i)));v.push(q.x,p.y+h,q.z)}if(i>=2){const j=(i/2-1)*2;ii.push(j,j+1,j+2,j+1,j+3,j+2)}}if(!window.__FR)tougeStrip(v,ii,railMaterial);
- for(let i=0;i<=N;i+=(window.__FR?1e9:23)){const p=tougeCenters[i],t=tougeTangents[i],sd=new THREE.Vector3(-t.z,0,t.x),q=p.clone().addScaledVector(sd,sideSign*(5.45+AW(i)));const post=new THREE.Mesh(new THREE.BoxGeometry(.13,1.1,.13),railPost);post.position.set(q.x,p.y+.62,q.z);tougeWorld.add(post);const reflector=new THREE.Mesh(new THREE.BoxGeometry(.23,.13,.08),mat(i%2?0xd84d45:0xf2eee1));reflector.position.set(q.x,p.y+1.03,q.z);tougeWorld.add(reflector)}
+ for(let i=0;i<=(window.__RALLY?-1:N);i+=(window.__FR?1e9:23)){const p=tougeCenters[i],t=tougeTangents[i],sd=new THREE.Vector3(-t.z,0,t.x),q=p.clone().addScaledVector(sd,sideSign*(5.45+AW(i)));const post=new THREE.Mesh(new THREE.BoxGeometry(.13,1.1,.13),railPost);post.position.set(q.x,p.y+.62,q.z);tougeWorld.add(post);const reflector=new THREE.Mesh(new THREE.BoxGeometry(.23,.13,.08),mat(i%2?0xd84d45:0xf2eee1));reflector.position.set(q.x,p.y+1.03,q.z);tougeWorld.add(reflector)}
 }
 // Endpoint guardrails are built with the stage-aware road continuations below.
 // Repeating roadside chevrons warn of upcoming bends, in the direction of travel.
@@ -1708,7 +1708,7 @@ function updateAudio(dt){if(!audioCtx||!engineGain)return;
  if(!courseChosen||storyActive||finished){silenceRaceAudio();return;}
  if(soundMuted){silenceRaceAudio();return;}
  if(canyonSqueal){const t=audioCtx.currentTime,active=courseChosen&&countdown<=0;
- const amount=active?Math.min(1,Math.abs(speed)/7)*(keys.Space?1:Math.min(.8,Math.abs(sideVel)/5)) : 0;
+ const amount=(active?Math.min(1,Math.abs(speed)/7)*(keys.Space?1:Math.min(.8,Math.abs(sideVel)/5)) : 0)*(window.__rpSquealK==null?1:window.__rpSquealK);
  canyonSqueal.gain.gain.setTargetAtTime(amount*.12,t,.045);
  canyonSqueal.filter.frequency.setTargetAtTime(2900+Math.abs(speed)*54+Math.sin(t*23)*320,t,.045);
  canyonSquealToneGain.gain.setTargetAtTime(amount*.025,t,.045);
@@ -3274,6 +3274,7 @@ function updatePlayerDriftVisuals(dt,hand,onRoad){
 // PLAYER DRIVING: throttle, gearbox, steering, drifting, rail collision and race progress.
 // Keep the original update order and shared state unchanged.
 function updatePlayerDriving(dt){
+if(window.__RP&&__RP.on()&&(!finished||window.__coastOn)&&countdown<=0){__RP.drive(dt);return}   /* (Rad Rally build 6) rally stages: the rally car physics */
 if((!finished||window.__coastOn) && countdown<=0){const gas=keys.KeyW||keys.ArrowUp,brake=keys.KeyS||keys.ArrowDown||(keys.ShiftLeft&&speed>.4),hand=keys.Space,left=keys.KeyA||keys.ArrowLeft,right=keys.KeyD||keys.ArrowRight;updateBackfire(dt,gas);const info=nearestInfo(pos.x,pos.z),onRoad=window.__lotOn?true:info.distance<WIDTH*.54+(window.__wideAt?__wideAt(info.index):0);if(gas||brake||Math.abs(speed)>.3)started=true;started=true;if(!finished)elapsed+=dt/(window.__gameK||1);// A modest straight-line advantage; drift speed and steering behavior stay unchanged.
 if(window.__FR&&keys.Space&&!hand&&speed>0)speed=Math.max(0,speed-15*dt);
 if(window.__FR){const DTk=window.__pDrive?__pDrive():'R',L=window.__liftOff||(window.__liftOff={t:0,dir:0,gas:false});
@@ -3961,7 +3962,7 @@ function updateMiniMap(){const __mk=6.83/(window.M_PER_INDEX||6.83);
  if(window.__shadowDot){const [sx,sy]=pt(window.__shadowDot);c.save();c.shadowBlur=5;c.shadowColor='#ffffff';c.fillStyle='#f4f4f4';c.strokeStyle='#1b1b1b';c.lineWidth=2;c.beginPath();c.arc(sx,sy,5.5,0,Math.PI*2);c.fill();c.stroke();c.restore()}
 }
 
-window.__BUILD='BUILD 5';
+window.__BUILD='BUILD 6';
 // AE86 Sprinter Trueno (panda two-tone) — procedural model.
 // Front is -Z, right is +X, ground at y=0 (tyre contact). Length 4.46, width ~1.82, height 1.41.
 // buildAE86(THREE, M) -> { root, wheels, popups, headLenses, tailLamps, setPopups(t), update(dt,speed,steer) }
@@ -5795,7 +5796,7 @@ const k=c.key||c.name,L=(window.__carLab&&__carLab[k])||(window.__LAB&&__LAB[k])
      w.spin.rotation.x=r0}}}
   // sitting inside: a model's body is often one-sided (made to be seen from outside), so from the driver's seat the roof
   // and pillars vanished. The car you sit in draws both faces of every part while you're in the cockpit.
-  for(const c of cars){if(!c||!c.model||!c.model.root)continue;const ins=(c===player&&!!window.__inCockpit)||(!!window.__allCabins&&!!window.__garSeat&&c.group&&c.group.visible);
+  for(const c of cars){if(!c||!c.model||!c.model.root)continue;const ins=(c===player&&(!!window.__inCockpit||(typeof camMode==='number'&&camMode===4&&camInside(c))))||(!!window.__allCabins&&!!window.__garSeat&&c.group&&c.group.visible);
    if(c.model.root.userData.inside!==ins){c.model.root.userData.inside=ins;c.model.root.traverse(o=>{if(!o.isMesh||!o.material||Array.isArray(o.material))return;
     {const gl=o.userData.role!=='mirrorglass'&&!o.material.userData.mirrorGlass&&(o.userData.role==='glass'||o.material===(c.set&&c.set.glass)||!!(o.material.uniforms&&o.material.uniforms.uGlass&&o.material.uniforms.uGlass.value>0&&o.material!==c.pandaMat));if(gl){if(ins){o.userData.glassVis0=o.visible;o.visible=false}else if(o.userData.glassVis0!=null){o.visible=o.userData.glassVis0;o.userData.glassVis0=null}return}}   /* from the driver's seat you look through the windows, not at them */
     if(ins){if(o.material.side===THREE.FrontSide&&!o.material.transparent&&o.material!==(c.set&&c.set.glass)&&o.userData.role!=='glass'&&!o.userData.isCover){o.userData.side0=o.material;const m=o.userData.ds||(o.userData.ds=o.material.clone());if(o.material.uniforms)m.uniforms=o.material.uniforms;m.side=THREE.DoubleSide;o.material=m   /* the copy shares the live uniforms (light, colours, glow), or it froze dark */}}else if(o.userData.side0&&o.material===o.userData.ds){o.material=o.userData.side0}})}}
@@ -9092,7 +9093,7 @@ const animeAudio=(()=>{
    const n=nearestInfo(pos.x,pos.z),c=centers[n.index],tg=tangents[n.index];
    const off=c&&tg?(pos.x-c.x)*(-tg.z)+(pos.z-c.z)*tg.x:0,a=Math.abs(off),side=Math.sign(off)||1;
    const wd=window.__wideAt?__wideAt(n.index):0,inGutter=!!(window.__gutterSafe&&__gutterSafe(Math.sign(off)||1));   // the road is wider now; the gutter is a silent ride
-   const amt=live&&!inGutter&&!window.__lotOn?Math.max(0,Math.min(1,(a-(EDGE_LINE+wd-TYRE_HALF))/.35)):0;
+   const amt=live&&!inGutter&&!window.__lotOn&&!(window.__RP&&__RP.on())?Math.max(0,Math.min(1,(a-(EDGE_LINE+wd-TYRE_HALF))/.35)):0;
    if(sfx.gravelFile){const sp=Math.min(1,kmh/120);sfx.gravel.src.playbackRate.setTargetAtTime(.85+sp*.35,t,.06);
     sfx.gravel.g.gain.setTargetAtTime(amt*Math.min(1,kmh/20)*(.45+.55*sp),t,.05);if(sfx.gravel.pan)sfx.gravel.pan.pan.setTargetAtTime(side*.55,t,.08)}
    else gravelDrive(sfx.gravel,t,amt,kmh,side);   // positive offset = right of the road
@@ -9156,10 +9157,11 @@ const animeAudio=(()=>{
   /* (471) a corner sample can land nearer another stretch of road (the hairpin above or below, the far side of a gutter)
      and read its height: the nose then shot up 30 degrees (bumper cam staring at the sky). A sample more than ~1 m off the
      road under the car itself is that, not a slope: use the car's own height there */
-  const y0=(()=>{const y=roadElevation(pos.x,pos.z);return Number.isFinite(y)&&Math.abs(y-pos.y)<1.5?y:pos.y})();
-  const R=(x,z)=>{const y=roadElevation(x,z);return Number.isFinite(y)&&Math.abs(y-y0)<1.1?y:y0};
+  const RPo=window.__RP&&__RP.on()&&__RP.S.pose&&!(countdown>0)?__RP.S.pose:null,RE=RPo?__RP.ground:roadElevation;   /* (Rad Rally build 6) the rally body rides its own springs */
+  const y0=(()=>{const y=RE(pos.x,pos.z);return Number.isFinite(y)&&Math.abs(y-pos.y)<1.5?y:pos.y})();
+  const R=(x,z)=>{const y=RE(x,z);return Number.isFinite(y)&&Math.abs(y-y0)<(RPo?2.5:1.1)?y:y0};
   const yF=R(pos.x+fx*HB,pos.z+fz*HB),yB=R(pos.x-fx*HB,pos.z-fz*HB),yL=R(pos.x-rx*HT,pos.z-rz*HT),yR=R(pos.x+rx*HT,pos.z+rz*HT);
-  const ground=airHeight>.02?pos.y:Math.max(pos.y,(yF+yB+yL+yR)/4);
+  const ground=RPo?RPo.ground:airHeight>.02?pos.y:Math.max(pos.y,(yF+yB+yL+yR)/4);
   const tp=Math.max(-.3,Math.min(.3,Math.atan2(yF-yB,2*HB))),tr=Math.max(-.2,Math.min(.2,Math.atan2(yR-yL,2*HT)));
   gp+=(tp-gp)*Math.min(1,dt*12);gr+=(tr-gr)*Math.min(1,dt*12);
   if(window.__FR){
@@ -9174,9 +9176,10 @@ const animeAudio=(()=>{
    asx+=(ax-asx)*Math.min(1,dt*12);asz+=(az-asz)*Math.min(1,dt*12);
    const aLat=asx*rx+asz*rz,aLon=asx*fx+asz*fz,drifting=Math.abs(canyonVisualYaw||0)>.2||(window.__donut&&__donut.on);
    const tR=Math.max(-.085,Math.min(.085,aLat*.0021*(drifting?1.25:1)))+(1-crestLoad)*.015;
+   const st=Math.min(dt,.05);if(RPo){bodyRoll=RPo.roll;bodyPitch=RPo.pitch;rv=pv=0}else{
    const tP=Math.max(-.05,Math.min(.034,aLon*.0019));
-   const st=Math.min(dt,.05);rv+=((tR-bodyRoll)*70-rv*10.5)*st;bodyRoll+=rv*st;bodyRoll=Math.max(-.1,Math.min(.1,bodyRoll));
-   pv+=((tP-bodyPitch)*80-pv*11.5)*st;bodyPitch+=pv*st;bodyPitch=Math.max(-.06,Math.min(.045,bodyPitch));
+   rv+=((tR-bodyRoll)*70-rv*10.5)*st;bodyRoll+=rv*st;bodyRoll=Math.max(-.1,Math.min(.1,bodyRoll));
+   pv+=((tP-bodyPitch)*80-pv*11.5)*st;bodyPitch+=pv*st;bodyPitch=Math.max(-.06,Math.min(.045,bodyPitch));}
    // the road under each wheel: heave (average), pitch (front vs rear) and roll (left vs right) on firm sporty springs
    // (~2.2 Hz, ~0.42 damping: one small follow-through after a big bump, no bouncing). The front reaches a bump first,
    // so the nose lifts, then the rear follows and the body pitches the other way, as on a real car.
@@ -9187,13 +9190,14 @@ const animeAudio=(()=>{
    const tH=(W[0]+W[1]+W[2]+W[3])/4,tPb=Math.atan2((W[0]+W[1])/2-(W[2]+W[3])/2,2*HB),tRb=Math.atan2((W[1]+W[3])/2-(W[0]+W[2])/2,2*HT),K=190,Cd=11.5;
    bhv+=((tH-bh)*K-bhv*Cd)*st;bh+=bhv*st;bpv+=((tPb-bp)*K-bpv*Cd)*st;bp+=bpv*st;brv+=((tRb-br)*K*1.2-brv*Cd)*st;br+=brv*st;
    bh=Math.max(-.06,Math.min(.06,bh));bp=Math.max(-.035,Math.min(.035,bp));br=Math.max(-.035,Math.min(.035,br));
+   if(RPo){bh=RPo.heave;bp=br=0;for(let k=0;k<4;k++)W[k]=RPo.wheel[k]}   /* the springs did it: heave, and a wheel left hanging in the air */
    window.__bumpW=W;window.__bumpBody=[bh,bp,br];
   }else{
   const targetRoll=-steer*Math.min(Math.abs(speed)/24,1)*.03-sideVel*.008+(1-crestLoad)*.015;   // small lean only, so the tyres stay planted
   bodyRoll+=(targetRoll-bodyRoll)*Math.min(1,dt*4.8);
   const brakingAccel=(speed-previousSpeed)/Math.max(.01,dt);
   bodyPitch+=(Math.max(-.022,Math.min(.022,brakingAccel*.0012))-bodyPitch)*Math.min(1,dt*7);}
-  bodyBounce+=(Math.sin(elapsed*17)*Math.min(.008,Math.abs(speed)*.00018)-bodyBounce)*Math.min(1,dt*7);
+  bodyBounce+=(Math.sin(elapsed*17)*Math.min(.008,Math.abs(speed)*.00018)-bodyBounce)*Math.min(1,dt*7);if(RPo)bodyBounce=0;
   const FRb=!!window.__FR;
   car.position.set(pos.x,ground+airHeight+bodyBounce+(FRb?bh:0),pos.z);
   car.rotation.order='YXZ';car.rotation.set(gp+bodyPitch+(FRb?bp:0),h,gr+bodyRoll+(FRb?br:0));
@@ -9247,11 +9251,14 @@ const animeGround=window.animeGround=(()=>{
   if(nF&&nB){const wb=fz/nF-bz/nB;if(wb>.5){const t=-((F/nF)-(B/nB))/wb;if(Math.abs(t)<.3)obj.rotateX(t)}}
   if(nL&&nR){const tr=rx/nR-lx/nL;if(tr>.4){const f=-((R/nR)-(L/nL))/tr;if(Math.abs(f)<.3)obj.rotateZ(f)}}
   obj.updateMatrixWorld(true)}
- function fit(obj){const m=modelOf(obj);if(!m||!m.wheels||!m.wheels.length)return 0;level(obj,m);
+ function fit(obj){const m=modelOf(obj);if(!m||!m.wheels||!m.wheels.length)return 0;const RPg=obj===car&&window.__RP&&__RP.on()&&__RP.S.pose&&!(countdown>0);
+  if(RPg){const P=__RP.S.pose;if(P.wheel.some(x=>x>.02)||P.heave>.25){obj.position.y+=P.need||0;obj.updateMatrixWorld(true);return P.need||0}}   /* (Rad Rally build 6) in the air: the body flies, the wheels hang */
+  if(!RPg)level(obj,m);
   let need=-1e9;
   for(const w of m.wheels){w.steerG.getWorldPosition(v);w.steerG.getWorldScale(sc);const bottom=v.y-wheelR(w)*sc.y;
-   const road=roadElevation(v.x,v.z);if(!Number.isFinite(road))continue;need=Math.max(need,road+SURF-GAP-bottom)}
+   const road=RPg?__RP.ground(v.x,v.z):roadElevation(v.x,v.z);if(!Number.isFinite(road))continue;need=Math.max(need,road+SURF-GAP-bottom)}
   if(need===-1e9||Math.abs(need)>1.5)return 0;
+  if(RPg){const P=__RP.S.pose;need=Math.min(need,(P.need!=null?P.need:need)+.4);P.need=need}
   obj.position.y+=need;obj.updateMatrixWorld(true);return need}
  {const o=updatePlayerVehiclePose;updatePlayerVehiclePose=function(){const r=o.apply(this,arguments);try{if(airHeight<.02)fit(car)}catch(e){}return r}}
  // and once more right before every frame is drawn (covers the grid, countdown, results and replays)
@@ -9797,7 +9804,7 @@ const __slideNow=()=>{try{return Math.abs((window.__driftState&&__driftState.bet
     if(top-g>.3){const kk=P.length/3;P.push(x,top,z,x,g-.6,z);UV.push(k*.25,0,k*.25,(top-g+.6)/4);if(prev===k-1){const a2=kk-2;I.push(a2,a2+1,kk,a2+1,kk+1,kk)}prev=k}else prev=-1}}
   for(let q=0;q<I.length;q+=6)faces++;
   if(!faces){window.__skirt={faces:0};return}
-  const c=document.createElement('canvas');c.width=64;c.height=64;{const g=c.getContext('2d');g.fillStyle='#7a766e';g.fillRect(0,0,64,64);let s=5;const r=()=>((s=(s*16807)%2147483647)/2147483647);
+  const c=document.createElement('canvas');c.width=64;c.height=64;{const g=c.getContext('2d');g.fillStyle=window.__RALLY?(/[?&]wx=snow/.test(location.search)?'#d9dde2':'#6e5a44'):'#7a766e';g.fillRect(0,0,64,64);let s=5;   /* (Rad Rally) a gravel road's bank is earth, not concrete */const r=()=>((s=(s*16807)%2147483647)/2147483647);
    for(let k=0;k<120;k++){g.fillStyle=r()<.5?'rgba(60,57,52,.25)':'rgba(150,146,138,.2)';g.fillRect(r()*64,r()*64,1+r()*3,1+r()*3)}g.fillStyle='rgba(50,48,44,.5)';g.fillRect(0,0,64,2);g.fillRect(0,0,2,64)}
   const tx=new THREE.CanvasTexture(c);tx.wrapS=tx.wrapT=THREE.RepeatWrapping;
   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(P,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(UV,2));geo.setIndex(I);geo.computeVertexNormals();
@@ -9826,7 +9833,7 @@ const __slideNow=()=>{try{return Math.abs((window.__driftState&&__driftState.bet
  const RH=.8,PITCH=3.55,PER=40,steel=new THREE.MeshLambertMaterial({color:0xc9ced2,side:THREE.DoubleSide});
  const chunks=[];   // {c:{x,z}, near:[meshes], far:mesh}
  import('./assets/lib/three/examples/jsm/loaders/GLTFLoader.js').then(({GLTFLoader})=>new GLTFLoader().load('assets/models/guard_rail.glb',gl=>{
-  const go=(n)=>{if(!window.__inTown&&n<40)return setTimeout(()=>go(n+1),250);build(gl)};go(0)},undefined,()=>{}))
+  const go=(n)=>{if((!window.__inTown&&n<40)||(window.__RALLY&&!__RALLY.ready&&n<400))return setTimeout(()=>go(n+1),250);build(gl)};go(0)},undefined,()=>{}))
  function build(gl){{
   gl.scene.updateMatrixWorld(true);const box=new THREE.Box3().setFromObject(gl.scene),L=box.max.x-box.min.x,Hm=box.max.y-box.min.y,k=1.0/Hm;   // 1 m tall
   // parts: triangles only (the model also carries edge lines), and not the tiny bolt heads (a lot of triangles for dots)
@@ -10062,6 +10069,39 @@ const __slideNow=()=>{try{return Math.abs((window.__driftState&&__driftState.bet
     const t=(y-YLO)/(YHI-YLO),PN=TH.pine||[.08,.82],pine=rnd()<Math.min(.95,PN[0]+Math.max(0,(t-.4)/.4)*(PN[1]-PN[0]));
     if(ERASED(pine?'pine':'broadleaf',jx,jz))continue;
     TREES.push([jx,y-.3,jz,(pine?9+rnd()*8:8+rnd()*7)*((TH.treeK||1)*(d<20?.88:1)),rnd()*6.28,.8+rnd()*.35,d,pine?1+(nP++%2):0])}}
+  // (Rad Rally build 6) a rally stage: the forest comes right down to the road. The same tree models, mix and tints as
+  // the forest above (this list), placed by their own random stream so nothing else moves: front trunks 2-4 m past the
+  // road edge, filling back to where the forest above starts, in clumps and gaps, with clearings (a noise along the
+  // road) and the outside of fast corners kept open. Shrubs grow between the trunks. The trunks are solid (__RALLY.forest)
+  if(window.__RALLY){let ms=0x2A11E5ED;const r2=()=>{ms|=0;ms=ms+0x6D2B79F5|0;let t=Math.imul(ms^ms>>>15,1|ms);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+   const RD=5.1,FAR=EDGE+(TH.near?8:11)+3,mine=[],HC=4,grid=new Map(),gk=(x,z)=>Math.floor(x/HC)+','+Math.floor(z/HC);
+   const free=(x,z,r)=>{const i=Math.floor(x/HC),j=Math.floor(z/HC);for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const l=grid.get((i+a)+','+(j+b));if(l)for(const q of l)if((q[0]-x)**2+(q[1]-z)**2<r*r)return false}return true};
+   const mark=(x,z)=>{const k=gk(x,z);let l=grid.get(k);if(!l)grid.set(k,l=[]);l.push([x,z])};
+   for(const t of TREES)if(t[6]<FAR+6)mark(t[0],t[2]);
+   const cum=[0];for(let i=1;i<=NN;i++)cum.push(cum[i-1]+Math.hypot(C[i].x-C[i-1].x,C[i].z-C[i-1].z));const LEN=cum[NN];
+   const turn=i=>{const a=Math.max(0,i-8),b=Math.min(NN,i+8),ta={x:C[a+1].x-C[a].x,z:C[a+1].z-C[a].z},tb={x:C[b].x-C[b-1].x,z:C[b].z-C[b-1].z},la=Math.hypot(ta.x,ta.z)||1,lb=Math.hypot(tb.x,tb.z)||1;return (ta.x*tb.z-ta.z*tb.x)/(la*lb)};
+   let nR=0,nRS=0;
+   for(const side of [-1,1]){let i=0;
+    for(let sAt=r2()*3;sAt<LEN;){while(i<NN-1&&cum[i+1]<sAt)i++;const a=C[i],b=C[i+1],tl=(cum[i+1]-cum[i])||1,u=(sAt-cum[i])/tl,px=a.x+(b.x-a.x)*u,pz=a.z+(b.z-a.z)*u,tx=(b.x-a.x)/tl,tz=(b.z-a.z)/tl,nx=-tz,nz=tx;
+     const wd=window.__wideAt?(__wideAt(i)||0):0;
+     // forest or clearing here (long noise), and clumps and gaps inside the forest (short noise)
+     const dens=vnoise(sAt/70+(side>0?31:0),3.7),clump=vnoise(sAt/14+(side>0?9:0),8.1),clear=dens<.3;
+     const tn=turn(i),outside=Math.sign(tn)*side<0,fast=Math.abs(tn)>.05&&Math.abs(tn)<.45;
+     sAt+=clear?5+r2()*7:clump>.55?1.1+r2()*1.6:2+r2()*3.4;
+     if(!clear&&clump<.18&&r2()<.6)continue;   // a gap
+     let gap=2+r2()*2;if(fast&&outside)gap+=4+r2()*4;if(clear)gap+=5+r2()*6;
+     // mostly the front of the forest, the rest filling back towards the trees above
+     const back=r2()<.42,off=RD+wd+(back?gap+1.5+Math.pow(r2(),.8)*(FAR-RD-gap):gap),al=(r2()-.5)*1.6,x=px+nx*side*off+tx*al,z=pz+nz*side*off+tz*al;
+     const nn=G.near(x,z,30);if(nn&&nn.d<RD+1.8)continue;if(L&&lakeE(x,z)<20)continue;if(nearEnd(x,z,28))continue;if(slope(x,z)>1.15)continue;
+     if(!free(x,z,clump>.55?1.6:2.4))continue;
+     const y=H(x,z),tt=(y-YLO)/((YHI-YLO)||1),PN=TH.pine||[.08,.82],pine=r2()<Math.min(.95,PN[0]+Math.max(0,(tt-.4)/.4)*(PN[1]-PN[0]));
+     if(ERASED(pine?'pine':'broadleaf',x,z))continue;
+     const young=r2()<.28,sc=(pine?9+r2()*8:8+r2()*7)*(TH.treeK||1)*.88*(young?.5+r2()*.3:1);
+     const rec=[x,y-.3,z,sc,r2()*6.28,.8+r2()*.35,nn?nn.d:off,pine?1+(nP++%2):0];TREES.push(rec);mine.push(rec);mark(x,z);nR++;
+     // undergrowth: a shrub or two near the trunk (soft)
+     if(r2()<.55)for(let k=0,n=1+(r2()*2|0);k<n;k++){const ang=r2()*6.28,rr=1+r2()*2.2,sx=x+Math.cos(ang)*rr,sz=z+Math.sin(ang)*rr,q=G.near(sx,sz,20);if(q&&q.d<RD+1.4)continue;
+      const c=shrubCols[(r2()*shrubCols.length)|0],kk=.8+r2()*.3,sz2=.55+r2()*.6;put('shrub',sx,H(sx,sz)-.12*sz2,sz,sz2,r2()*6.28,[c[0]*kk,c[1]*kk,c[2]*kk],.7+r2()*.25,true);nRS++}}}
+   window.__RALLY.forest=mine;console.log('AKLOG rally forest',nR,nRS)}
   // hand-placed scenery (the ground editor): added after the generated lot, sitting on the drawn ground
   const PLACED=(window.__EDS&&__EDS.all.scn.place)||[];
   const placeOne=(e,pushTree)=>{const y=H(e.x,e.z),s=e.s||1,ry=e.ry||0,hv=Math.abs(Math.sin(e.x*3.1+e.z*1.7));
@@ -11579,7 +11619,7 @@ const akinaMagic=window.akinaMagic=(()=>{
    if(V.off>.12){const fo=Math.max(.01,p.fo/1000),s=V.s,env=V.env;env.gain.cancelScheduledValues(t);env.gain.setValueAtTime(env.gain.value,t);env.gain.linearRampToValueAtTime(0,t+fo);try{s.stop(t+fo+.02)}catch(e){}V.s=null;V.rel=t+fo}}
   else if(!V.rel||t>V.rel)V.v=0;
   V.g.gain.setTargetAtTime(V.v,t,.03);try{if(V.s)V.s.playbackRate.value=(p.rate/100)*(.94+.12*Math.min(1,want*1.4))}catch(e){}}
- function chirp(k=1){if(!ctx||!chirpBuf||soundMuted)return;const g=ctx.createGain();g.gain.value=.55*k;g.connect(ctx.destination);const s=ctx.createBufferSource();s.buffer=chirpBuf;s.playbackRate.value=1.05+Math.random()*.08;s.connect(g);s.start()}
+ function chirp(k=1){if(!ctx||!chirpBuf||soundMuted)return;if(window.__rpSquealK!=null&&window.__RP&&__RP.on()){k*=window.__rpSquealK;if(k<=0)return}const g=ctx.createGain();g.gain.value=.55*k;g.connect(ctx.destination);const s=ctx.createBufferSource();s.buffer=chirpBuf;s.playbackRate.value=1.05+Math.random()*.08;s.connect(g);s.start()}
  // the old squeals go quiet; this module does them now
  try{playHandbrakeSqueal=function(){}}catch(e){}
  try{playCanyonLaunchSqueal=function(){chirp(1)}}catch(e){}
@@ -11594,13 +11634,13 @@ const akinaMagic=window.akinaMagic=(()=>{
    // a long, fast corner (no slide): ~0.7 s into holding the turn at speed the tyres start to complain, quieter than a drift
    {const turning=live&&!donut&&!hand&&!!(window.__steerDir?__steerDir():(keys.ArrowLeft||keys.ArrowRight||keys.KeyA||keys.KeyD))&&v>24;turnT=turning?turnT+dt:Math.max(0,turnT-dt*4)}
    const cw=Math.max(0,Math.min(1,(turnT-.55)/.4))   /* heard from ~0.7 s into a hard turn (was ~1 s) */*Math.max(0,Math.min(1,(v-24)/14));
-   setVol('me',Math.max(w*.62*dk,cw*.36),dt*(w>0?9:cw>0?3:5));
+   setVol('me',Math.max(w*.62*dk,cw*.36)*(window.__rpSquealK==null?1:window.__rpSquealK),dt*(w>0?9:cw>0?3:5));
    window.__tyDbg={live,w,v:+v.toFixed(1),ang:+ang.toFixed(2),hand,cd:countdown,fin:finished,st:storyActive,mu:soundMuted,menu:document.getElementById('courseMenu').style.display};
    // the rival
    let wr=0;if(live&&typeof rival!=='undefined'&&rival.visible&&(canyonEvent==='race'||!!window.__pracRivalOn)){const ra=Math.abs(typeof rivalDriftYaw==='number'?rivalDriftYaw:0);if(ra>.25){const d=rival.position.distanceTo(car.position);wr=Math.min(1,ra*1.2)*Math.max(0,1-d/90)}}
    setVol('rival',wr*.42,dt*6);
    // hard braking (↓ / S / Shift at speed): the whole old squeal once, cut the moment you lift off the brake
-   {const br=live&&!!(keys.ArrowDown||keys.KeyS||keys.ShiftLeft||keys.ShiftRight)&&v>6&&!donut;
+   {const br=live&&!!(keys.ArrowDown||keys.KeyS||keys.ShiftLeft||keys.ShiftRight)&&v>6&&!donut&&!(window.__rpSquealK===0&&window.__RP&&__RP.on());
     if(br&&!prevBrake&&oldBuf&&!soundMuted){const s=ctx.createBufferSource(),g=ctx.createGain();s.buffer=oldBuf;g.gain.value=.5*(dr==='R'?1:.75);s.connect(g).connect(ctx.destination);s.start();brakeSq={s,g};s.onended=()=>{if(brakeSq&&brakeSq.s===s)brakeSq=null}}
     if(!br&&brakeSq){const t=ctx.currentTime;brakeSq.g.gain.setTargetAtTime(0,t,.012);try{brakeSq.s.stop(t+.06)}catch(e){}brakeSq=null}
     prevBrake=br}
@@ -12221,7 +12261,7 @@ window.__mergeStatic=window.__mergeStatic||function(group,ok){group.updateMatrix
    left-=seg;j=nb}return null}
  function atS(m){if(m>=0)return at(m/mpi());try{const b=behind(-m);if(b){ST.real=true;return b}}catch(e){}const g=at(0),k=-m;const y=(()=>{try{const c=C(),d=c.length>2?Math.max(.5,Math.hypot(c[2].x-c[0].x,c[2].z-c[0].z)):1,gr=c.length>2?(c[2].y-c[0].y)/d:0,ext=g.y-gr*k;   /* carry the road's own slope back from the line */
    return typeof roadElevation==='function'?Math.max(ext,roadElevation(g.x-g.dx*k,g.z-g.dz*k)):ext}catch(e){return g.y}})();   /* behind a run that starts in a bend the straight-back line leaves the road: never below the start line's own height (Itsuki's car rose out of the ground) */return {...g,x:g.x-g.dx*k,z:g.z-g.dz*k,y}}
- const wanted=()=>!window.__rolling&&!window.__storyDelivery&&!window.__storyPrologue&&!(window.__race&&__race.rules&&__race.rules.solo)&&typeof courseChosen!=='undefined'&&courseChosen;   /* the run home isn't a race start: no starter, no crowd */
+ const wanted=()=>!window.__RALLY&&!window.__rolling&&!window.__storyDelivery&&!window.__storyPrologue&&!(window.__race&&__race.rules&&__race.rules.solo)&&typeof courseChosen!=='undefined'&&courseChosen;   /* the run home isn't a race start: no starter, no crowd */
  const rivalOn=()=>{try{return (canyonEvent==='race'||!!window.__pracRivalOn)&&!window.__storyPrologue&&rival&&rival.visible}catch(e){return false}};   /* story races and practice against a rival */
  // STAGING (a race against a rival): the rival is already on the line; you roll up beside him, both cars creep to the line like
  // drag cars staging, and only then does the countdown start (and both revs come up). ST.t runs once the course is on screen.
@@ -13107,7 +13147,7 @@ html body.canyon-mode #speed #gear #gearValue{color:var(--gNum,#ff2a2a)!importan
   for(const e of (__EDS.all.mdl||[]))make(e);
   // (build 413) the other passes: the same simple scene at both ends of the run as at the top of Akina: cars pulled off
   // on the dirt beside the road and people hanging around them watching
-  if(window.__PASS)try{for(const e of lineup())make(e)}catch(err){console.warn('lineup',err)}},400);
+  if(window.__PASS&&!window.__RALLY)try{for(const e of lineup())make(e)}catch(err){console.warn('lineup',err)}},400);
  function lineup(){const C=tougeCenters,T=tougeTangents,N=C.length-1,m=window.M_PER_INDEX||(C[0].distanceTo(C[1])||1),out=[];let id=1;
   const cars=['1998_subaru_impreza_22b_sti_version.glb','lancer_evo_3.glb','lancer_evo_6.glb'];
   const fans=['anime_3d_chracter','anime_3d_model','anime_3d_model_1','anime_model_3d','chracter_anime_3d','tomako_anime_character'].map(n=>'fans/'+n+'.glb'),anims=['idle','lean','idle','crouch','still','idle'];
@@ -14272,6 +14312,7 @@ html body #speed #arcadeTach{position:relative;z-index:1;overflow:visible}
     if(window.__endStopM===undefined){window.__endStopM=null;if(fi>=N-3&&window.__paveY&&typeof tougeCenters!=='undefined'){const E=tougeCenters[N],t=tougeTangents[N];let m=0;for(let d=2;d<=60;d+=2){const y=__paveY(E.x+t.x*d,E.z+t.z*d,E.y);if(y==null)break;m=d}if(m<60)window.__endStopM=Math.max(6,m-2)}   /* (the road meshes are in the map's own frame: probe along tougeCenters, measure the car along centers) */}
     if(window.__endStopM!=null){const E=C[N],t=T[N];endRem=Math.max(0,__endStopM-((pos.x-E.x)*t.x+(pos.z-E.z)*t.z))}}catch(e){}
    if(endRem!=null)crowdStop=crowdStop==null?endRem:Math.min(crowdStop,endRem);
+   try{if(window.__rallyStopRem){const r=__rallyStopRem();if(r!=null)crowdStop=r}}catch(e){}   /* (Rad Rally) pull up at the STOP board */
    if(crowdStop!=null){const rem=crowdStop;if(window.__crowdA==null)window.__crowdA=Math.max(5,v*v/Math.max(2,2*rem));const vt=Math.sqrt(2*__crowdA*rem);keys.ArrowDown=false;   // pull up steadily, right among the fans
     if(v>vt)speed=Math.sign(speed||1)*Math.max(vt,v-dt*40);if(rem<.5||v<.3)speed=0}
    else if(stopAt!=null){const N=tougeCenters.length-1,E=tougeCenters[N],tg=tougeTangents[N],rem=Math.max(0,stopAt-((pos.x-E.x)*tg.x+(pos.z-E.z)*tg.z));if(window.__tofuA==null)window.__tofuA=Math.max(6,v*v/Math.max(2,2*rem));const vt=Math.sqrt(2*__tofuA*rem);keys.ArrowDown=false;
@@ -14288,7 +14329,7 @@ html body #speed #arcadeTach{position:relative;z-index:1;overflow:visible}
      /* (476) a car that crosses the line in a drift straightens up: the drift angle eases out and the drift is let go (it was
         still being held, so the car carried on rotating and spun round) */
      try{canyonVisualYaw*=Math.exp(-dt*3.5);const S=window.__driftState;if(S){S.latch=false;S.dir=0;S.beta*=Math.exp(-dt*3.5)}if(window.__donut)__donut.on=false}catch(e){}}}
-   if(phase==='roll'&&(speed===0&&performance.now()-t0>(window.__FR?9500:1600)||performance.now()-t0>(window.__FR?14000:6500))&&performance.now()-t0>1600){phase='ask';ov.classList.add('ask');window.__coastOn=false;window.__finishMusic=1;try{syncCanyonTrack()}catch(e){}}
+   if(phase==='roll'&&(speed===0&&performance.now()-t0>(window.__FR?9500:1600)||performance.now()-t0>(window.__RALLY?26000:window.__FR?14000:6500))&&performance.now()-t0>1600){phase='ask';ov.classList.add('ask');window.__coastOn=false;window.__finishMusic=1;try{syncCanyonTrack()}catch(e){}}
   }catch(e){}})()};
  function choose(){if(phase!=='ask')return;try{uiSelectSound()}catch(e){}
   if(sel===1&&window.animeReplay&&animeReplay.frames>60){ov.className='';phase='replay';animeReplay.enter();
@@ -14827,7 +14868,7 @@ const animeLocations=window.animeLocations=(()=>{
      x.fillStyle='#111';x.fillRect(16,12,w-32,96);x.fillStyle='#f2c418';x.textAlign='center';x.font='bold 74px Comic Neue,Arial';x.fillText('C-'+n,w/2,88)},300,170,mir);
     const bd=board(tex,1.5,.85,1.5);let x=c.x+s.x*out*(edge(i)+1.5),z=c.z+s.z*out*(edge(i)+1.5),gy=fits(x,z,c.y);if(gy==null){x=c.x-s.x*out*(edge(i)+1.5);z=c.z-s.z*out*(edge(i)+1.5);gy=fits(x,z,c.y)}if(gy==null)continue;bd.position.set(x,gy,z);bd.rotation.y=Math.atan2(-t.x,-t.z);G.add(bd)}}
   // a cedar forest: tall narrow dark cones in rows behind the verges
-  if(L.cedar){const cone=new THREE.ConeGeometry(1.5,11,7);cone.translate(0,7.5,0);const trunk=new THREE.CylinderGeometry(.22,.3,2.2,6);trunk.translate(0,1.1,0);
+  if(L.cedar&&!RS){const cone=new THREE.ConeGeometry(1.5,11,7);cone.translate(0,7.5,0);const trunk=new THREE.CylinderGeometry(.22,.3,2.2,6);trunk.translate(0,1.1,0);
    const P=[];along(7,(i,c,t,s)=>{for(const sd of [-1,1])for(let r=0;r<2;r++){const d=(RS?RS.OUT+.8+(window.__wideAt?__wideAt(i):0):half+7)+r*6+Math.random()*4,x=c.x+s.x*sd*d+t.x*(Math.random()-.5)*5,z=c.z+s.z*sd*d+t.z*(Math.random()-.5)*5;P.push([x,groundAt(x,z,c.y)-.3,z,(.8+Math.random()*.5)*(r?1.8:1.45)])   /* (build 422) towering cedars, the front row a little lower so they never clip the camera */}});
    const im=new THREE.InstancedMesh(cone,(window.__seeThrough||(x=>x))(new THREE.MeshLambertMaterial({color:0x1f4a2c})),P.length),it=new THREE.InstancedMesh(trunk,new THREE.MeshLambertMaterial({color:0x4b3426}),P.length),M=new THREE.Matrix4(),Q=new THREE.Quaternion(),S=new THREE.Vector3(),V=new THREE.Vector3();
    P.forEach(([x,y,z,k],j)=>{S.set(k,k*(.9+Math.random()*.3),k);V.set(x,y,z);M.compose(V,Q,S);im.setMatrixAt(j,M);it.setMatrixAt(j,M)});im.castShadow=false;G.add(im,it)}
@@ -16149,20 +16190,170 @@ requestAnimationFrame(frame);
   if(o.isMesh&&o.visible&&(o.material===yellowPaint||o.material===whitePaint))o.visible=false;
   if(o.isMesh&&o.visible&&o.material&&!Array.isArray(o.material)&&o.material.color&&!o.material.map&&[0x77746a,0x53515b,0x9c9192].includes((o.material.userData.locC||o.material.color).getHex()))o.visible=false})}   // the grey tarmac shoulder: the gravel verge takes its place
  setInterval(()=>{if(built)try{hidePaint()}catch(e){}},1000);
- // ---------------------------------------------------------------- the verge: gravel from the road edge out to BAND, fading into the grass
- function verge(root){const P=[],U=[],Cc=[],I=[],m=window.M_PER_INDEX||1.6,step=Math.max(1,Math.round(1.6/m)),OFF=[4.55,5.6,6.8,R.BAND-.4,R.BAND+.5,R.BAND+1.3],AL=[1,1,1,1,.55,0];
+ // ---------------------------------------------------------------- the verge: gravel from inside the road edge out to BAND, fading into the grass
+ // (build 6) no hard line at the road edge: the verge starts on the road itself (drawn on top of it), and the shader fades it
+ // in over a wavy, noisy boundary 1-2 m wide; the same at the grass side. Grass and weeds creep in from the outside.
+ const ramp=(()=>{const d=new Uint8Array([78,78,78,255,78,78,78,255,205,205,205,255,255,255,255,255]),t=new THREE.DataTexture(d,4,1);t.minFilter=t.magFilter=THREE.NearestFilter;t.needsUpdate=true;return t})();   // the world's toon steps
+ const RLU={uWx:{value:0},uTime:{value:0},uWorld:{value:null},uWB:{value:new THREE.Vector4(0,0,1,1)}};
+ const GLN=`float rlH(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+ float rlN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rlH(i),rlH(i+vec2(1,0)),f.x),mix(rlH(i+vec2(0,1)),rlH(i+vec2(1,1)),f.x),f.y);}
+ float rlF(vec2 p){return rlN(p)*.55+rlN(p*2.13+7.1)*.3+rlN(p*4.7-3.3)*.15;}`;
+ function verge(root){const P=[],U=[],Cc=[],D=[],I=[],m=window.M_PER_INDEX||1.6,step=Math.max(1,Math.round(1.6/m)),OFF=[3.5,4.4,5.3,6.4,R.BAND-.4,R.BAND+.6,R.BAND+1.8];
   for(const sg of [-1,1]){let prev=-1;
    for(let i=0;i<=N;i+=step){const p=centers[i],s=side(i),w=wide(i),rail=R.railAt(i,sg),row=[];
-    for(let k=0;k<OFF.length;k++){const d=rail?Math.min(OFF[k],5.4):OFF[k],x=p.x+s.x*sg*(d+w),z=p.z+s.z*sg*(d+w);let y=HM(x,z)+.045;if(k===0)y=Math.max(y,p.y+bank(x,z)-.04);
-     P.push(x,y,z);U.push(x/2.6,z/2.6);Cc.push(1,1,1,rail&&k>2?0:AL[k]);row.push(P.length/3-1)}
+    for(let k=0;k<OFF.length;k++){const d=rail?Math.min(OFF[k],5.4):OFF[k],x=p.x+s.x*sg*(d+w),z=p.z+s.z*sg*(d+w);
+     let y=HM(x,z)+.045;if(d<4.9)y=roadElevation(x,z)+.17;else if(k<=2)y=Math.max(y,p.y+bank(x,z)-.04);
+     P.push(x,y,z);U.push(x/2.6,z/2.6);Cc.push(1,1,1,rail&&k>2?0:1);D.push(d);row.push(P.length/3-1)}
     if(prev>=0)for(let k=0;k<OFF.length-1;k++){const a=prev+k,b=prev+k+1,c=row[k],d=row[k+1];if(sg>0)I.push(a,b,c,b,d,c);else I.push(a,c,b,b,c,d)}
     prev=row[0]}}
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setAttribute('color',new THREE.Float32BufferAttribute(Cc,4));g.setIndex(I);g.computeVertexNormals();
-  const mt=new THREE.MeshLambertMaterial({map:vergeTex(SNOW),vertexColors:true,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,side:THREE.DoubleSide});
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setAttribute('color',new THREE.Float32BufferAttribute(Cc,4));
+  g.setAttribute('aD',new THREE.Float32BufferAttribute(D,1));g.setIndex(I);g.computeVertexNormals();
+  const mt=new THREE.MeshToonMaterial({map:vergeTex(SNOW),gradientMap:ramp,vertexColors:true,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,side:THREE.DoubleSide});
+  mt.userData.cel=true;
+  mt.onBeforeCompile=sh=>{Object.assign(sh.uniforms,RLU);
+   sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute float aD;varying float vD;varying vec2 vWXZ;')
+    .replace('#include <uv_vertex>','#include <uv_vertex>\nvD=aD;vWXZ=(modelMatrix*vec4(position,1.)).xz;');
+   sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform float uWx;varying float vD;varying vec2 vWXZ;\n'+GLN)
+    .replace('#include <color_fragment>',`#include <color_fragment>
+ {float n=rlF(vWXZ*.35),n2=rlF(vWXZ*.21+11.),fine=rlN(vWXZ*2.7);
+  float inner=smoothstep(3.95,5.25,vD+(n-.5)*1.5+(fine-.5)*.35);            // fades in over the road edge, a wavy line
+  float outer=1.-smoothstep(${(R.BAND-1.6).toFixed(2)},${(R.BAND+1.6).toFixed(2)},vD+(n2-.5)*2.6+(fine-.5)*.5);
+  diffuseColor.a=vColor.a*inner*outer;
+  // grass, weeds and moss creeping in from the outside, in clumps; loose stones a little lighter near the road
+  float gr=smoothstep(.55,.75,rlF(vWXZ*.9+3.)+ (vD-5.2)*.12)*(uWx>1.5?.15:1.);
+  vec3 grass=mix(vec3(.30,.40,.16),vec3(.48,.46,.22),rlN(vWXZ*1.7));diffuseColor.rgb=mix(diffuseColor.rgb,grass,gr*.85);
+  diffuseColor.rgb*=.92+.16*fine;
+  if(uWx>.5&&uWx<1.5)diffuseColor.rgb*=vec3(.62,.58,.54);}`)};
+  mt.customProgramCacheKey=()=>'rally-verge';
   const me=new THREE.Mesh(g,mt);me.name='rallyVerge';me.receiveShadow=true;me.renderOrder=1;me.userData.keep=true;me.userData.flatDecal=true;root.add(me)}
+ // ---------------------------------------------------------------- the road look (build 6, item 6): a dirt road, not pavement
+ // Visual only: the road's shape and the driving are untouched. A world map (2 m a pixel) carries where the road is shaded by
+ // trees (damp, R), how hard the corners and braking zones are (deeper ruts, G) and where water collects (puddles, B); the
+ // road shader adds two packed wheel tracks with looser lighter stuff between and outside, a crown, potholes, patches of
+ // colour, a second finer layer of detail close up, and the weather (dusty dry / dark and muddy with puddles / snow with icy
+ // tracks and glints). Loose gravel ridges (or lumpy snowbanks, bigger on the outside of bends) lie along the edges.
+ function worldMap(){let x0=1e9,z0=1e9,x1=-1e9,z1=-1e9;for(const p of centers){x0=Math.min(x0,p.x);z0=Math.min(z0,p.z);x1=Math.max(x1,p.x);z1=Math.max(z1,p.z)}
+  x0-=30;z0-=30;x1+=30;z1+=30;const PX=2,W=Math.ceil((x1-x0)/PX),H=Math.ceil((z1-z0)/PX);
+  const mk=()=>{const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,W,H);return [c,g]};
+  const tx=x=>(x-x0)/PX,tz=z=>(z-z0)/PX,blob=(g,x,z,r,a)=>{const gr=g.createRadialGradient(tx(x),tz(z),0,tx(x),tz(z),r/PX);gr.addColorStop(0,`rgba(255,255,255,${a})`);gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(tx(x)-r/PX,tz(z)-r/PX,2*r/PX,2*r/PX)};
+  // R: under the trees
+  const [cR,gR]=mk();for(const t of (R.forest||[])){if(!t||t.gone)continue;const q=nearestInfo(t[0],t[2]);if(q.distance>16)continue;blob(gR,t[0],t[2],7+3*(t[3]||1),.32)}
+  // G: corners and the braking zones into them (curvature, carried ~45 m back up the road)
+  const [cG,gG]=mk(),m=window.M_PER_INDEX||1.6,K=new Float32Array(N+1),S=6;
+  for(let i=S;i<=N-S;i++){const a=tangents[i-S],b=tangents[i+S];K[i]=Math.min(1,Math.abs(Math.atan2(a.x*b.z-a.z*b.x,a.x*b.x+a.z*b.z))/(2*S*m)*28)}
+  const back=Math.round(45/m);gG.lineCap='round';gG.lineWidth=11/PX;
+  for(let i=0;i<N;i+=2){let k=0;for(let j=i;j<Math.min(N,i+back);j+=3)k=Math.max(k,K[j]*(1-(j-i)/back*.4));const a=centers[i],b=centers[Math.min(N,i+2)];
+   gG.strokeStyle=`rgba(255,255,255,${Math.min(1,k).toFixed(3)})`;gG.beginPath();gG.moveTo(tx(a.x),tz(a.z));gG.lineTo(tx(b.x),tz(b.z));gG.stroke()}
+  // B: water collects in the dips of the road, and in a scatter of hollows elsewhere
+  const [cB,gB]=mk(),dip=Math.round(18/m);
+  for(let i=dip;i<N-dip;i+=2){const y=centers[i].y;if(y<centers[i-dip].y-.25&&y<centers[i+dip].y-.25&&y<=centers[i-2].y&&y<=centers[i+2].y){const s=side(i);for(let k=0;k<3;k++){const o=(rnd()-.5)*5;blob(gB,centers[i].x+s.x*o,centers[i].z+s.z*o,2.5+rnd()*2.5,.9)}}}
+  for(let i=0;i<N;i+=Math.round(28/m)){if(rnd()<.55)continue;const s=side(i),o=(rnd()-.5)*6.5,j=Math.min(N,i+Math.round(rnd()*10));blob(gB,centers[j].x+s.x*o,centers[j].z+s.z*o,1.2+rnd()*2.2,.75)}
+  const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d'),out=g.createImageData(W,H),A=gR.getImageData(0,0,W,H).data,B=gG.getImageData(0,0,W,H).data,C=gB.getImageData(0,0,W,H).data;
+  for(let i=0;i<W*H*4;i+=4){out.data[i]=A[i];out.data[i+1]=B[i];out.data[i+2]=C[i];out.data[i+3]=255}g.putImageData(out,0,0);
+  const t=new THREE.CanvasTexture(c);t.minFilter=THREE.LinearFilter;t.generateMipmaps=false;t.flipY=false;
+  RLU.uWorld.value=t;RLU.uWB.value.set(x0,z0,1/(x1-x0),1/(z1-z0));R.worldMap={W,H,x0,z0,K}}
+ function roadShader(){if(typeof asphalt==='undefined'||asphalt.userData.rally)return;asphalt.userData.rally=true;const prev=asphalt.onBeforeCompile;
+  asphalt.onBeforeCompile=(sh,r)=>{try{prev&&prev.call(asphalt,sh,r)}catch(e){}Object.assign(sh.uniforms,RLU);
+   sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vRU;varying vec3 vRW;varying float vHW;')
+    .replace('#include <uv_vertex>','#include <uv_vertex>\nvRU=uv;vHW=abs(uv.x-.5)*9.7;vRW=(modelMatrix*vec4(position,1.)).xyz;');
+   sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform float uWx,uTime;uniform sampler2D uWorld;uniform vec4 uWB;varying vec2 vRU;varying vec3 vRW;varying float vHW;\n'+GLN)
+    .replace('#include <map_fragment>',`#include <map_fragment>
+ float rlRough=-1.;
+ #ifdef USE_MAP
+ {vec2 P=vRW.xz;float wx=(vRU.x-.5)*9.7,ax=abs(wx),hw=max(vHW,3.);
+  vec4 Wm=texture2D(uWorld,(P-uWB.xy)*uWB.zw);float shade=Wm.r,rut=Wm.g,pud=Wm.b;
+  float n1=rlF(P*.045),n2=rlF(P*.13+5.),n3=rlN(P*1.9),n4=rlN(P*7.3);
+  // close-up detail: the gravel texture again, finer and turned, so it doesn't repeat
+  vec3 det=texture2D(map,vec2(P.x*.137+P.y*.061,P.y*.137-P.x*.061)).rgb;diffuseColor.rgb*=mix(1.,dot(det,vec3(.333))/.5,.32);
+  // patches: redder, greyer, yellower earth, lighter and darker
+  vec3 tint=mix(vec3(1.07,.97,.86),vec3(.9,.94,1.),smoothstep(.3,.7,n1));tint=mix(tint,vec3(1.04,1.02,.84),smoothstep(.62,.8,n2)*.6);
+  diffuseColor.rgb*=tint*(.9+.2*n2);
+  // two packed, darker wheel tracks (deeper where you brake and turn) with looser, lighter material between and outside
+  float tr=exp(-pow((ax-.78)/(.27+.08*rut),2.)),loose=1.-tr,ridge=exp(-pow((ax-1.22)/.16,2.))+exp(-pow((ax-.3)/.16,2.))*.6;
+  float dark=.12+.2*rut+.05*n3;
+  // crown: the middle catches the sky, the edges fall away
+  float crown=1.+.06*(1.-smoothstep(0.,hw,ax))-.07*smoothstep(hw*.65,hw,ax);
+  // potholes (in the lanes, more in the braking zones), a darker hollow with a lighter lip
+  vec2 cg=floor(P/2.6),cc=(cg+.5+(vec2(rlH(cg+.7),rlH(cg+3.1))-.5)*.6)*2.6;float ph=step(.94-.06*rut,rlH(cg)),pr=.22+.3*rlH(cg+9.),dd=length((P-cc)*vec2(1.,.8+.4*rlH(cg+2.)))/pr+(rlN(P*4.)-.5)*.35;
+  float inLane=1.-smoothstep(hw-1.4,hw-.7,ax),pot=ph*inLane*(1.-smoothstep(.65,1.,dd)),lip=ph*inLane*smoothstep(.85,1.,dd)*(1.-smoothstep(1.,1.35,dd));
+  float wet=step(.5,uWx)*step(uWx,1.5),snow=step(1.5,uWx);
+  if(snow<.5){
+   diffuseColor.rgb*=(1.-tr*dark)*(1.+.07*loose+.1*ridge*rut)*crown;
+   diffuseColor.rgb*=1.-.3*pot;diffuseColor.rgb*=1.+.12*lip;
+   // damp under the trees: darker and richer
+   diffuseColor.rgb*=mix(vec3(1.),vec3(.74,.72,.7),shade);
+   if(wet<.5){ // dry: dusty, the loose stuff pale and a little washed out
+    float l=dot(diffuseColor.rgb,vec3(.333));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(l)*vec3(1.08,1.03,.96),.16*loose);
+   }else{       // rain: dark and muddy, puddles in the dips and the potholes (smooth, so they catch the sky)
+    diffuseColor.rgb*=vec3(.6,.55,.5)*(1.-.12*tr);
+    float pm=max(smoothstep(.32,.55,pud+(n3-.5)*.28+(n4-.5)*.06),smoothstep(.2,.6,pot));
+    diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.45+vec3(.03,.035,.045),pm);
+    rlRough=mix(mix(.62,.42,tr),.06,pm);}
+  }else{ // snow: fresh snow between and outside, compacted icy tracks with the gravel showing through
+   float thru=tr*smoothstep(.45,.85,n3*.7+n2*.5)*.55;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.37,.32),thru);
+   diffuseColor.rgb*=(1.-tr*(.08+.08*rut))*(1.+.04*loose)*crown;diffuseColor.rgb*=1.-.2*pot;
+   diffuseColor.rgb*=mix(vec3(1.),vec3(.88,.9,.95),shade);
+   float gl=step(.9965,rlH(floor(P*38.)))*(.5+.5*sin(uTime*3.+rlH(floor(P*38.)+1.)*40.));diffuseColor.rgb+=vec3(.9)*gl*(.4+tr);
+   rlRough=mix(.85,.22,tr);}
+ }
+ #endif`)
+    .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n if(rlRough>=0.)roughnessFactor=rlRough;')};
+  asphalt.customProgramCacheKey=()=>'rally-road';asphalt.needsUpdate=true}
+ // loose gravel ridges along both edges (snowbanks on snow): 5 points across, a noisy height, bigger on the outside of bends
+ function ridges(root){const P=[],Cc=[],U=[],I=[],m=window.M_PER_INDEX||1.6,step=Math.max(1,Math.round(1.6/m)),K=(R.worldMap&&R.worldMap.K)||new Float32Array(N+1);
+  const AX=SNOW?[-.5,-.05,.45,1.05,1.9]:[-.75,-.32,.02,.38,.85],HY=SNOW?[0,.55,1,.7,0]:[0,.5,1,.55,0],AL=[0,.85,1,.85,0];
+  const nz=(i,s)=>{const a=Math.sin(i*.137+s)*.5+Math.sin(i*.051+s*2.3)*.35+Math.sin(i*.31+s*1.7)*.15;return a};
+  for(const sg of [-1,1]){let prev=-1;
+   for(let i=0;i<=N;i+=step){const p=centers[i],s=side(i),w=wide(i),rail=R.railAt(i,sg);
+    const t0=tangents[Math.max(0,i-6)],t1=tangents[Math.min(N,i+6)],turn=Math.sign(t0.x*t1.z-t0.z*t1.x),outside=turn*sg<0?1:0;   // side the bend throws you to
+    let h=SNOW?(.22+.12*nz(i,sg*3))*(1+outside*K[i]*2.2):(.07+.04*nz(i,sg*5))*(1+outside*K[i]*1.6);if(rail)h*=SNOW?.6:.4;
+    const jit=.35*nz(i*1.7,sg*9),row=[];
+    for(let k=0;k<5;k++){const d=4.85+AX[k]+jit*(k===0||k===4?1.4:1),x=p.x+s.x*sg*(d+w),z=p.z+s.z*sg*(d+w);
+     const base=d<4.9?roadElevation(x,z)+.16:Math.max(HM(x,z)+.06,roadElevation(x,z)+.16-(d-4.85)*.25);
+     P.push(x,base+h*HY[k]*(.8+.4*rnd()),z);U.push(x/1.9,z/1.9);const v=SNOW?1:1.08+.06*rnd();Cc.push(v,v,v,AL[k]);row.push(P.length/3-1)}
+    if(prev>=0)for(let k=0;k<4;k++){const a=prev+k,b=prev+k+1,c=row[k],d=row[k+1];if(sg>0)I.push(a,b,c,b,d,c);else I.push(a,c,b,b,c,d)}
+    prev=row[0]}}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setAttribute('color',new THREE.Float32BufferAttribute(Cc,4));g.setIndex(I);g.computeVertexNormals();
+  const mt=new THREE.MeshToonMaterial({map:vergeTex(SNOW),gradientMap:ramp,vertexColors:true,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3,side:THREE.DoubleSide});mt.userData.cel=true;
+  mt.onBeforeCompile=sh=>{Object.assign(sh.uniforms,RLU);
+   sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vWXZ;').replace('#include <uv_vertex>','#include <uv_vertex>\nvWXZ=(modelMatrix*vec4(position,1.)).xz;');
+   sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform float uWx;varying vec2 vWXZ;\n'+GLN).replace('#include <color_fragment>',`#include <color_fragment>
+ {float n=rlF(vWXZ*.6),f=rlN(vWXZ*3.);diffuseColor.a*=smoothstep(.15,.5,diffuseColor.a+(n-.5)*.5);diffuseColor.rgb*=.9+.2*f;
+  if(uWx>.5&&uWx<1.5)diffuseColor.rgb*=vec3(.6,.56,.52);if(uWx>1.5)diffuseColor.rgb*=.96+.06*f;}`)};
+  mt.customProgramCacheKey=()=>'rally-ridge';
+  const me=new THREE.Mesh(g,mt);me.name='rallyRidges';me.renderOrder=1;me.userData.keep=true;me.receiveShadow=true;root.add(me)}
+ // weeds and stones on the verge and creeping onto the road edge
+ function tufts(root){const m=window.M_PER_INDEX||1.6,blades=[];
+  for(let b=0;b<5;b++){const a=b/5*Math.PI+.3,c=Math.cos(a)*.06,s=Math.sin(a)*.06,lean=(b%2?.05:-.04);blades.push(-c,0,-s, c,0,s, lean,1,lean*.5)}
+  const tg=new THREE.BufferGeometry();tg.setAttribute('position',new THREE.Float32BufferAttribute(blades,3));tg.computeVertexNormals();
+  const tm=new THREE.MeshToonMaterial({color:0xffffff,gradientMap:ramp,side:THREE.DoubleSide});tm.userData.cel=true;
+  const sg2=new THREE.IcosahedronGeometry(1,0),sm=new THREE.MeshToonMaterial({color:0xffffff,gradientMap:ramp,flatShading:true});sm.userData.cel=true;
+  const T=[],S=[];
+  for(let i=0;i<=N;i+=Math.max(1,Math.round(1.2/m))){const p=centers[i],s=side(i),w=wide(i);
+   for(const sg of [-1,1]){if(R.railAt(i,sg))continue;const dens=.5+.5*Math.sin(i*.043+sg*2)*Math.sin(i*.017+sg);
+    for(let k=0;k<4;k++){if(rnd()>dens*(SNOW?.25:.9))continue;const d=4.85+(rnd()<.25?-.2-rnd()*.7:.2+Math.pow(rnd(),1.4)*4.2),x=p.x+s.x*sg*(d+w)+(rnd()-.5)*1.2,z=p.z+s.z*sg*(d+w)+(rnd()-.5)*1.2;
+     const y=d<4.9?roadElevation(x,z)+.15:Math.max(HM(x,z),roadElevation(x,z)+.15-(d-4.85)*.25);T.push([x,y,z,.18+rnd()*(d>6?.32:.14),rnd()*6.28])}
+    for(let k=0;k<2;k++){if(rnd()>.5)continue;const d=4.85+(rnd()-.35)*2.4,x=p.x+s.x*sg*(d+w),z=p.z+s.z*sg*(d+w),y=d<4.9?roadElevation(x,z)+.15:Math.max(HM(x,z),roadElevation(x,z)+.15-(d-4.85)*.25);S.push([x,y,z,.04+rnd()*.09])}}}
+  const M=new THREE.Matrix4(),Q=new THREE.Quaternion(),E=new THREE.Euler(),V=new THREE.Vector3(),SC=new THREE.Vector3(),C=new THREE.Color();
+  const ti=new THREE.InstancedMesh(tg,tm,T.length);T.forEach((t,j)=>{E.set((rnd()-.5)*.3,t[4],(rnd()-.5)*.3);Q.setFromEuler(E);V.set(t[0],t[1],t[2]);SC.set(t[3]*1.4,t[3],t[3]*1.4);M.compose(V,Q,SC);ti.setMatrixAt(j,M);
+   if(SNOW)C.setRGB(.52+rnd()*.15,.44+rnd()*.1,.3);else{const k=rnd();C.setRGB(.28+k*.35,.42+k*.18,.14+k*.06)}ti.setColorAt(j,C)});
+  const si=new THREE.InstancedMesh(sg2,sm,S.length);S.forEach((t,j)=>{E.set(rnd()*3,rnd()*3,rnd()*3);Q.setFromEuler(E);V.set(t[0],t[1]+t[3]*.3,t[2]);SC.set(t[3]*1.3,t[3]*.7,t[3]);M.compose(V,Q,SC);si.setMatrixAt(j,M);const v=.35+rnd()*.3;C.setRGB(v*1.05,v,v*.92);si.setColorAt(j,C)});
+  for(const o of [ti,si]){o.userData.keep=true;o.frustumCulled=true;o.computeBoundingSphere();root.add(o)}ti.name='rallyTufts';si.name='rallyStones';R.tufts=T.length}
+ function roadLook(root){try{worldMap()}catch(e){console.warn('rally world map',e)}roadShader();try{ridges(root)}catch(e){console.warn('rally ridges',e)}try{tufts(root)}catch(e){console.warn('rally tufts',e)}
+  const wx=()=>{let w=0;try{w=(weatherMode===3||window.__tofuWeather==='rain')?1:0}catch(e){}return SNOW?2:w};
+  const t0=performance.now();const mats=['rallyVerge','rallyRidges'].map(n=>root.getObjectByName(n)).filter(Boolean).map(o=>o.material);
+  (function f(){requestAnimationFrame(f);RLU.uWx.value=wx();RLU.uTime.value=(performance.now()-t0)/1000;
+   try{const t=window.__roadTint;if(t)for(const m of mats)m.color.setRGB(t[0]*.92,t[1]*.92,t[2]*.92,THREE.LinearSRGBColorSpace)}catch(e){}})()}   // the verge and ridges take the road's light tint, so they're the same gravel
  // ---------------------------------------------------------------- the front row of trees (solid)
  const TREES=[],HC=8,hash=new Map(),hk=(i,j)=>i*73856093^j*19349663;
- const addTree=(x,z,r)=>{const t={x,z,r};TREES.push(t);const k=hk(Math.floor(x/HC),Math.floor(z/HC));let l=hash.get(k);if(!l)hash.set(k,l=[]);l.push(t)};
+ const TRUNK=.03,addTree=(x,z,r,rec)=>{const t={x,z,r,rec};TREES.push(t);const k=hk(Math.floor(x/HC),Math.floor(z/HC));let l=hash.get(k);if(!l)hash.set(k,l=[]);l.push(t)};
+ // (build 6) the forest along the road is the landscape's own (frLand, R.forest): here the trunks near the road become
+ // solid, and the trees where the crowd stands are taken out so they have a clear view
+ function forest(){const m=window.M_PER_INDEX||1.6,CN=corners(),F=R.forest||[],ed=window.frLand&&frLand.ed;let n=0,cut=0;
+  for(const t of F){const q=nearestInfo(t[0],t[2]),i=q.index,p=centers[i],s=side(i),sg=Math.sign((t[0]-p.x)*s.x+(t[2]-p.z)*s.z)||1,off=Math.abs((t[0]-p.x)*s.x+(t[2]-p.z)*s.z)-wide(i);
+   if(CN.some(c=>c.inside===sg&&Math.abs(c.i-i)*m<18)&&off<R.BAND+9){if(ed)ed.erase([t[7]?'pine':'broadleaf'],t[0],t[2],.05);cut++;continue}
+   if(off<R.OUT+2){addTree(t[0],t[2],TRUNK*t[3],t);n++}}
+  R.trees=n;R.treeCut=cut}
  function trees(root){const m=window.M_PER_INDEX||1.6,P=[],CN=corners(),g=G();
   const crowdNear=(i,sg)=>CN.some(c=>c.inside===sg&&Math.abs(c.i-i)*m<16),ends=i=>i*m<34||(N-i)*m<30;
   for(const sg of [-1,1]){let i=Math.round(rnd()*4);
@@ -16195,11 +16386,12 @@ requestAnimationFrame(frame);
  // ---------------------------------------------------------------- build once the ground is there
  let built=false;
  let seen=0;const iv=setInterval(()=>{if(built)return clearInterval(iv);const g=G();if(!g||!g.HM||!g.near||typeof tougeWorld==='undefined'||!centers.length||!window.__wideAt||typeof courseChosen==='undefined'||!courseChosen)return;
-  if(++seen<3)return;R.ready=true;if(!drops())return;
-  built=true;clearInterval(iv);const root=new THREE.Group();root.name='rallyStage';root.userData.keep=true;
+  if(++seen<3)return;R.ready=true;if(!drops())return;if(!R.forest&&seen<80)return;
+  built=true;clearInterval(iv);const root=new THREE.Group();root.name='rallyStage';root.userData.keep=true;R.root=root;
   try{dressRoad()}catch(e){console.warn('rally road',e)}
   try{verge(root)}catch(e){console.warn('rally verge',e)}
-  try{trees(root)}catch(e){console.warn('rally trees',e)}
+  try{forest()}catch(e){console.warn('rally forest',e)}
+  try{roadLook(root)}catch(e){console.warn('rally road look',e)}
   try{tape(root)}catch(e){console.warn('rally tape',e)}
   tougeWorld.add(root);R.root=root;
   window.__rallyInfo={trees:R.trees,tape:TAPE.length,corners:corners().length,drops:R.dropShare};console.log('AKLOG rally',JSON.stringify(window.__rallyInfo))},300);
@@ -16214,21 +16406,540 @@ requestAnimationFrame(frame);
   if(imp>6){const S=window.__driftState;if(S){S.beta*=.4;S.latch=false}}};
  function solid(){const fx=-Math.sin(yaw),fz=-Math.cos(yaw);
   for(const o of [-1.45,0,1.45]){const cx=pos.x+fx*o,cz=pos.z+fz*o,RR=.95,ci=Math.floor(cx/HC),cj=Math.floor(cz/HC);
-   for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const l=hash.get(hk(ci+a,cj+b));if(!l)continue;for(const t of l){const dx=cx-t.x,dz=cz-t.z,d=Math.hypot(dx,dz),mn=RR+t.r;if(d<mn&&d>1e-4)hit(dx/d,dz/d,mn-d,.7)}}
+   for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const l=hash.get(hk(ci+a,cj+b));if(!l)continue;for(const t of l){if(t.rec&&t.rec.gone)continue;const dx=cx-t.x,dz=cz-t.z,d=Math.hypot(dx,dz),mn=RR+t.r;if(d<mn&&d>1e-4)hit(dx/d,dz/d,mn-d,.7)}}
    for(const [ax,az,bx,bz] of TAPE){const ex=bx-ax,ez=bz-az,l2=ex*ex+ez*ez||1,u=Math.max(0,Math.min(1,((cx-ax)*ex+(cz-az)*ez)/l2)),px=ax+ex*u,pz=az+ez*u,dx=cx-px,dz=cz-pz,d=Math.hypot(dx,dz);
     if(d<RR&&d>1e-4){// push back towards the road side of the tape
      const q=nearestInfo(px,pz),c=centers[q.index],toR={x:c.x-px,z:c.z-pz},s=Math.sign(dx*toR.x+dz*toR.z)||1;hit(dx/d*s,dz/d*s,s>0?RR-d:RR+d,.85)}}}}
  function putBack(){const k=Math.max(2,Math.min(N-2,Math.round(progress)-Math.round(4/(window.M_PER_INDEX||1.6)))),p=centers[k],t=tangents[k];
   pos.set(p.x,p.y,p.z);yaw=Math.atan2(-t.x,-t.z);speed=0;sideVel=0;steer=0;steerVelocity=0;driftAngle=0;
-  try{car.position.copy(pos);car.rotation.set(0,yaw,0)}catch(e){}window.canyonCamHeading=yaw;const S=window.__driftState;if(S){S.beta=0;S.latch=false}}
+  try{car.position.copy(pos);car.rotation.set(0,yaw,0)}catch(e){}window.canyonCamHeading=yaw;if(window.__RP)__RP.reset();const S=window.__driftState;if(S){S.beta=0;S.latch=false}}
  function offStage(){if(!fade){fade=document.createElement('div');fade.style.cssText='position:fixed;inset:0;z-index:58;pointer-events:none;background:#0c0a12;opacity:0;transition:opacity .22s;display:flex;align-items:center;justify-content:center;font:400 clamp(22px,3vw,46px) Bangers,Impact,sans-serif;letter-spacing:.12em;color:#fff5b8;-webkit-text-stroke:2px #14101c;paint-order:stroke fill';fade.textContent='OFF THE STAGE';document.body.appendChild(fade)}
   fade.style.opacity=1;resetT=.24;R.resets=(R.resets||0)+1}
  R.step=dt=>{if(!built||window.__lotOn)return;
   if(resetT>=0){speed*=.5;sideVel*=.5;resetT-=dt;if(resetT<0){putBack();setTimeout(()=>{if(fade)fade.style.opacity=0},120)}return}
   solid();
   const q=nearestInfo(pos.x,pos.z),i=q.index,p=centers[i],s=side(i),off=Math.abs((pos.x-p.x)*s.x+(pos.z-p.z)*s.z);
-  if(off>R.OUT+wide(i)&&countdown<=0&&!finished)offStage()};
- R.putBack=putBack;R.treeList=TREES;R.tapeList=TAPE;
+  if(!(window.__RP&&__RP.on())&&off>R.OUT+wide(i)&&countdown<=0&&!finished)offStage()};
+ R.offStage=offStage;R.putBack=putBack;R.treeList=TREES;R.tapeList=TAPE;
+})();
+// ============================================================================================
+// RALLY START AND FLYING FINISH · (Rad Rally build 6)
+//  · START   nobody on the road: the car waits at the line. Beside it, a start clock on a stand counts down out loud:
+//            a beep at 10 seconds, then 5-4-3-2-1 with its five red lights, all green on GO. A marshal in a hi-vis vest
+//            stands beside the clock, off the road. Over the line, a stage start arch ("SS1 USUI · START"), not a chequer.
+//  · FINISH  a flying finish: the time stops as you pass the yellow FINISH clock boards at speed; about 200 m on, a red STOP
+//            board is where the car pulls up. Usui is a loop, so the finish sits 200 m before the start line and the STOP
+//            board just short of it: you pull up where you started.
+// ============================================================================================
+(()=>{const R=window.__RALLY;if(!R||!window.__FR)return;
+ const m=()=>window.M_PER_INDEX||1.6,wide=i=>window.__wideAt?(__wideAt(i)||0):0,HMg=(x,z)=>{const g=window.akinaGround;return g&&g.HM?g.HM(x,z):x*0};
+ const FULL=11;   // countdown value that shows 10 (the HUD shows ceil(cd-1))
+ const finIdx=()=>N-Math.round(200/m()),stopIdx=()=>N-Math.round(9/m());
+ const canvasTex=(w,h,draw)=>{const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');draw(x,w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return {t,c,x}};
+ const basis=i=>{const p=centers[Math.max(0,Math.min(N,i))],t=tangents[Math.max(0,Math.min(N,i))];return {p,t,s:{x:-t.z,z:t.x},ry:Math.atan2(-t.x,-t.z)}};
+ const at=(i,side,off)=>{const b=basis(i),d=(5.1+wide(i))*1+off,x=b.p.x+b.s.x*side*d,z=b.p.z+b.s.z*side*d;return {x,z,y:Math.max(HMg(x,z),roadElevation(x,z)-.3),ry:b.ry}};
+ const mat=c=>new THREE.MeshLambertMaterial({color:c});
+ // ---------------------------------------------------------------- the start arch
+ function arch(root){const i=Math.round(2.2/m()),b=basis(i),hw=5.1+wide(i)+1.3,g=new THREE.Group();g.position.set(b.p.x,0,b.p.z);g.rotation.y=b.ry;
+  const post=mat(0x24262c),feet=[-1,1].map(sd=>{const x=b.p.x+b.s.x*sd*hw,z=b.p.z+b.s.z*sd*hw;return Math.max(HMg(x,z),roadElevation(x,z))});
+  const top=Math.max(...feet)+5.6;
+  [-1,1].forEach((sd,k)=>{const h=top-feet[k]+.3,p=new THREE.Mesh(new THREE.BoxGeometry(.32,h,.32),post);p.position.set(-sd*hw,feet[k]+h/2-.1,0);g.add(p);   // (the group faces along the road: its +x is the road's left)
+   const ft=new THREE.Mesh(new THREE.BoxGeometry(.9,.3,.9),mat(0x3a3d44));ft.position.set(-sd*hw,feet[k]+.1,0);g.add(ft)});
+  const {t}=canvasTex(1024,170,(x,w,h)=>{x.fillStyle='#0f2a5c';x.fillRect(0,0,w,h);x.fillStyle='#ffd21f';x.fillRect(0,0,w,14);x.fillRect(0,h-14,w,14);
+   x.font='900 92px Bangers,Impact,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillStyle='#fff';x.fillText('SS1  USUI  ·  START',w/2,h/2+4)});
+  const ban=new THREE.Mesh(new THREE.BoxGeometry(hw*2+.6,1.5,.18),[mat(0x0f2a5c),mat(0x0f2a5c),mat(0x0f2a5c),mat(0x0f2a5c),new THREE.MeshBasicMaterial({map:t}),new THREE.MeshBasicMaterial({map:t})]);
+  ban.position.y=top-.4;g.add(ban);
+  g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.userData.keep=true}});root.add(g)}
+ // ---------------------------------------------------------------- the start clock (and the countdown it shows)
+ let CLK=null;
+ function clock(root){const i=Math.round(3.4/m()),p=at(i,1,1.6),g=new THREE.Group();g.position.set(p.x,p.y,p.z);g.rotation.y=p.ry-.55;   // turned to face the driver on the line
+  const pole=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,1.5,8),mat(0x2a2c32));pole.position.y=.75;g.add(pole);
+  const foot=new THREE.Mesh(new THREE.CylinderGeometry(.35,.4,.08,12),mat(0x2a2c32));foot.position.y=.04;g.add(foot);
+  const box=new THREE.Mesh(new THREE.BoxGeometry(.95,1.25,.22),mat(0x16171b));box.position.y=2.05;g.add(box);
+  const T=canvasTex(256,336,()=>{});const face=new THREE.Mesh(new THREE.PlaneGeometry(.86,1.13),new THREE.MeshBasicMaterial({map:T.t,toneMapped:false}));face.position.set(0,2.05,.115);g.add(face);
+  const back=face.clone();back.position.z=-.115;back.rotation.y=Math.PI;g.add(back);
+  g.traverse(o=>{if(o.isMesh)o.userData.keep=true});root.add(g);CLK={T,last:'',g};draw(FULL)}
+ function draw(cd){if(!CLK)return;const secs=Math.max(0,Math.ceil(cd-1)),go=cd<=1,lit=go?0:Math.min(5,secs);const key=secs+'|'+go;if(key===CLK.last)return;CLK.last=key;
+  const {x,c}=CLK.T,w=c.width,h=c.height;x.fillStyle='#0b0b0e';x.fillRect(0,0,w,h);
+  x.fillStyle='#1d1e24';x.fillRect(14,14,w-28,92);x.font='700 74px ui-monospace,Menlo,monospace';x.textAlign='center';x.textBaseline='middle';x.fillStyle=go?'#5cff7a':'#ff5a3c';x.fillText(go?'GO':'0:'+String(secs).padStart(2,'0'),w/2,62);
+  for(let k=0;k<5;k++){const y=136+k*40;x.beginPath();x.arc(w/2,y,16,0,7);x.fillStyle=go?'#39ff6a':(secs<=5&&k>=5-lit?'#ff2a1a':'#3a1612');x.fill();x.lineWidth=3;x.strokeStyle='#000';x.stroke()}
+  CLK.T.t.needsUpdate=true}
+ // ---------------------------------------------------------------- the marshal, in a hi-vis vest, beside the clock
+ let MAR=null;
+ function marshal(root){const F=window.__fanKit;if(!F||!F.person)return false;const i=Math.round(4.6/m()),p=at(i,1,2.4);
+  const P=F.person(null,'still',4242);P.obj.position.set(p.x,p.y,p.z);P.obj.rotation.y=p.ry-1.25+Math.PI;P.obj.traverse(o=>{if(o.isMesh)o.castShadow=true});
+  // the vest: a short open-sided shell round the chest bone, orange with a silver band
+  let chest=null;P.obj.traverse(o=>{if(!chest&&/J_Bip_C_Chest(_\d+)?$/.test(o.name||''))chest=o});
+  P.obj.updateMatrixWorld(true);let cy=1.12;if(chest){const v=new THREE.Vector3(),w=new THREE.Vector3();chest.getWorldPosition(v);P.obj.getWorldPosition(w);if(v.y-w.y>.8&&v.y-w.y<1.6)cy=v.y-w.y}
+  {const vest=new THREE.Group(),sh=new THREE.Mesh(new THREE.CylinderGeometry(.2,.185,.44,16,1,true),new THREE.MeshLambertMaterial({color:0xff7a12,side:THREE.DoubleSide,emissive:0x3a1800}));
+   const band=new THREE.Mesh(new THREE.CylinderGeometry(.203,.196,.055,16,1,true),new THREE.MeshBasicMaterial({color:0xe4ebef,side:THREE.DoubleSide}));band.position.y=-.08;
+   const band2=band.clone();band2.position.y=.06;vest.add(sh,band,band2);vest.scale.set(1,1,.72);vest.position.y=cy-.04;P.obj.add(vest)}
+  root.add(P.obj);MAR=P;return true}
+ // ---------------------------------------------------------------- finish and stop boards
+ function board(root,i,side,txt,bg,fg,sub){const p=at(i,side,1.4),g=new THREE.Group();g.position.set(p.x,p.y,p.z);g.rotation.y=p.ry;   // facing the oncoming car
+  for(const dx of [-.55,.55]){const leg=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,2.2,6),mat(0x2a2c32));leg.position.set(dx,1.1,0);g.add(leg)}
+  const {t}=canvasTex(320,320,(x,w,h)=>{x.fillStyle=bg;x.fillRect(0,0,w,h);x.lineWidth=14;x.strokeStyle='#111';x.strokeRect(7,7,w-14,h-14);
+   if(sub==='clock'){x.beginPath();x.arc(w/2,118,70,0,7);x.lineWidth=12;x.stroke();x.beginPath();x.moveTo(w/2,118);x.lineTo(w/2,68);x.moveTo(w/2,118);x.lineTo(w/2+38,140);x.stroke()}
+   x.font='900 '+(sub==='clock'?66:104)+'px Bangers,Impact,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillStyle=fg;x.fillText(txt,w/2,sub==='clock'?250:h/2+6)});
+  const pl=new THREE.Mesh(new THREE.BoxGeometry(1.4,1.4,.06),[mat(0x222),mat(0x222),mat(0x222),mat(0x222),new THREE.MeshBasicMaterial({map:t}),mat(0x333)]);pl.position.y=2.35;g.add(pl);
+  g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.userData.keep=true}});root.add(g)}
+ // ---------------------------------------------------------------- the beeps (the clock's own voice)
+ let ac=null;function beep(f,len,vol){try{if(typeof soundMuted!=='undefined'&&soundMuted)return;if(/[?&]mute=1/.test(location.search))return;ac=ac||(typeof audioCtx!=='undefined'&&audioCtx)||new (window.AudioContext||window.webkitAudioContext)();
+  const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.type='square';o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol||.12,t+.01);g.gain.setValueAtTime(vol||.12,t+len-.03);g.gain.linearRampToValueAtTime(0,t+len);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+len+.02)}catch(e){}}
+ // ---------------------------------------------------------------- the countdown: hold it at 10 while loading, beep, light the clock
+ let lastSec=99,built=false,root=null;
+ setInterval(()=>{try{if(typeof countdown==='undefined'||!courseChosen)return;
+   if(document.getElementById('frLoading')&&countdown>0)countdown=FULL;
+   if(countdown>0&&countdown<3.9&&lastSec===99&&!R.cdSet){countdown=FULL;R.cdSet=true}   // a fresh run (restart sets 3.8): the full ten seconds
+   draw(countdown);
+   const secs=countdown>1?Math.ceil(countdown-1):0;
+   if(countdown>0&&secs!==lastSec){if(secs===10)beep(880,.18);else if(secs>=1&&secs<=5)beep(880,.16);lastSec=secs}
+   if(countdown===0&&lastSec!==0&&lastSec!==99){beep(1320,.55,.16);lastSec=0}
+   // the HUD: "10", quiet through 9-6, then 5-4-3-2-1 and GO
+   const e=document.getElementById('countdown');if(e&&countdown>1){e.style.visibility=secs<=5||secs===10?'visible':'hidden'}else if(e)e.style.visibility='visible';
+  }catch(err){}},50);
+ {const o=restart;restart=function(){const r=o.apply(this,arguments);try{R.cdSet=false;lastSec=99;if(window.__RALLY){const p=centers[0],t=tangents[0];pos.set(p.x,p.y,p.z);yaw=Math.atan2(-t.x,-t.z);car.position.copy(pos);countdown=FULL;R.cdSet=true}}catch(e){}return r}}
+ // ---------------------------------------------------------------- the finish: 200 m before the start line; STOP just short of it
+ setInterval(()=>{try{if(!R.ready||typeof stageFinishIndex==='undefined')return;const f=finIdx();if(stageFinishIndex!==f){stageFinishIndex=f;try{positionCanyonFinish()}catch(e){}}
+   for(const c of canyonFinish.children)c.visible=false;   // no gantry, no chequer: the boards are the finish
+  }catch(e){}},400);
+ window.__rallyStopRem=()=>{const s=stopIdx(),i=nearestInfo(pos.x,pos.z).index;if(i<finIdx()-20)return null;return Math.max(0,(s-i)*m())};
+ const iv=setInterval(()=>{if(built)return clearInterval(iv);if(!R.ready||!R.root||typeof tougeWorld==='undefined')return;
+  root=new THREE.Group();root.name='rallyStart';root.userData.keep=true;
+  try{arch(root)}catch(e){console.warn('rally arch',e)}
+  try{clock(root)}catch(e){console.warn('rally clock',e)}
+  try{const f=finIdx();board(root,f,1,'FINISH','#ffd21f','#111','clock');board(root,f,-1,'FINISH','#ffd21f','#111','clock');board(root,stopIdx(),1,'STOP','#d8121c','#fff')}catch(e){console.warn('rally boards',e)}
+  R.root.add(root);built=true;
+  const tryM=n=>{if(marshal(root))return;if(n<60)setTimeout(()=>tryM(n+1),500)};tryM(0)},300);
+ // (test hook) a fixed camera for screenshots: window.__shotCam={p:[x,y,z],l:[x,y,z]}
+ {const o=anime.render;anime.render=function(){try{const c=window.__shotCam;if(c){camera.position.set(...c.p);camera.lookAt(...c.l);camera.updateMatrixWorld()}}catch(e){}return o.apply(this,arguments)}}
+ // the marshal stands and breathes
+ let t0=performance.now();setInterval(()=>{if(MAR)try{MAR.pose((performance.now()-t0)/1000)}catch(e){}},50);
+})();
+// ============================================================================================
+// RALLY CAR PHYSICS · (Rad Rally build 6) a real-car model in place of Initial Drift's drift-tuned handling, on rally stages
+// Built from Marco Monster's "Car Physics for Games" (weight transfer, slip angles, slip ratio, traction) and Pacejka's
+// Magic Formula for the tyre curves. Nothing here steers, holds or straightens the car on its own.
+//  · TYRES     each wheel works out its own slip angle (sideways) and slip ratio (spinning or locking), and its grip comes
+//              from its own load. Magic Formula shape: grip rises to a peak, then falls away as the slip grows; that fall-off
+//              is what lets the car slide and be held there. Sideways and forward grip share one friction circle (combined
+//              slip), so spinning the wheels or braking hard costs cornering grip. Low-speed fix: the slips use a floor on
+//              the speed they divide by, and the forces build over a short relaxation length, so nothing jitters at a stop
+//  · SURFACES  the surface under each wheel picks its own curve (SURF): loose surfaces have a lower, wider, flatter peak
+//              (slides start earlier but build slowly and are easy to hold); tarmac a high, sharp one
+//  · BODY      a sprung body on four springs and dampers (long, soft rally travel) with anti-roll bars. The weight moves
+//              through the springs: braking loads the front, lifting off mid-corner lightens the rear, the throttle squats
+//              it. Pitch and roll you can see, bumps it rides over, crests that unload it and landings that compress it
+//  · DRIVE     engine torque curve, gearbox, centre diff (rear-biased split) and limited-slip diffs front, centre and rear.
+//              The handbrake locks the rears and cuts drive to them while it's held, like a rally handbrake
+//  · STEERING  plain: the wheel angle follows the keys (wound on at a fixed rate) or the stick (small dead zone, mild
+//              curve). The lock eases off a little with speed
+// Every number is in TUNE and on the tuning panel (the ` key, or F8), saved per browser.
+// ============================================================================================
+(()=>{if(!window.__RALLY)return;
+ const g=9.81,clamp=(x,a,b)=>x<a?a:x>b?b:x;
+ // ---------------------------------------------------------------- the surfaces: grip, tyre curve, braking, drag (+ effects, item 5)
+ // grip: a fraction of today's tarmac grip (MU0). aP: the slip angle (deg) where sideways grip peaks; kP: the slip ratio
+ // where forward grip peaks; C: the Magic Formula shape (bigger = sharper peak, more fall-off past it); roll: rolling drag
+ // (fraction of the load); brake: brake strength on this surface
+ const SURF0={
+  tarmac:{grip:1,   aP:6.5, kP:.10,C:1.75,roll:.012,brake:1},
+  gravel:{grip:.65, aP:11,  kP:.17,C:1.35,roll:.025,brake:.85},
+  mud:   {grip:.5,  aP:13,  kP:.2, C:1.3, roll:.04, brake:.75},
+  snow:  {grip:.4,  aP:14,  kP:.22,C:1.25,roll:.035,brake:.65},
+  ice:   {grip:.25, aP:8,   kP:.12,C:1.5, roll:.01, brake:.5},
+  verge: {grip:.5,  aP:12,  kP:.2, C:1.3, roll:.09, brake:.75}};
+ // ---------------------------------------------------------------- the car (22B numbers; the Evos adjust below)
+ const CAR0={
+  mass:1270,cgH:.52,a:1.20,b:1.32,track:1.48,Iz:1900,Ip:1650,Ir:480,R:.31,Iw:1.2,
+  mu0:1.1,loadSens:.08,relax:.35,
+  split:.40,lsdF:15,lsdC:45,lsdR:55,
+  kF:30000,kR:28000,cF:3300,cR:3000,arbF:9000,arbR:6000,travel:.17,
+  lock:30,lockSpd:30,steerRate:2.6,steerBack:4,
+  brake:950,bias:.68,hand:2600,Ie:.18,
+  power:1,drag:.42,
+  gears:[3.083,2.062,1.545,1.151,.825],fd:4.444,rev:3.5,eff:.88,idle:950,red:7600,
+  torque:[[0,150],[1000,185],[2000,265],[3000,345],[3500,363],[4000,360],[5000,348],[6000,330],[6500,310],[7000,282],[7600,245],[8000,200]]};
+ const CARS={imp:{},
+  evo3:{mass:1260,a:1.17,b:1.34,gears:[2.785,1.950,1.407,1.031,.761],fd:4.529,torque:[[0,140],[1000,170],[2000,240],[3000,309],[4000,305],[5000,300],[6000,296],[6250,290],[7000,262],[7600,230],[8000,190]]},
+  evo4:{mass:1360,a:1.20,b:1.31,Iz:2000,gears:[2.785,1.950,1.407,1.031,.720],fd:4.529,torque:[[0,150],[1000,185],[2000,270],[3000,373],[4000,365],[5000,340],[6000,315],[6500,305],[7000,280],[7600,245],[8000,200]]}};
+ const LS='radRallyTune';let saved={};try{saved=JSON.parse(localStorage.getItem(LS)||'{}')}catch(e){}
+ const SURF={};for(const k in SURF0)SURF[k]={...SURF0[k],...((saved.surf||{})[k]||{})};
+ const TUNE={...CAR0,...(saved.car||{})};
+ const carKey=()=>{try{return animeCars.player.name||'imp'}catch(e){return 'imp'}};
+ // the car's own figures (gears, torque, mass) come from the model you picked unless you've tuned them
+ let lastCar=null;function carFig(){const k=carKey();if(k!==lastCar){lastCar=k;const c=CARS[k]||{};for(const f of ['gears','fd','torque','a','b','Iz'])TUNE[f]=(saved.car&&saved.car[f]!=null)?saved.car[f]:(c[f]!=null?c[f]:CAR0[f]);
+   if(!(saved.car&&saved.car.mass!=null))TUNE.mass=c.mass||CAR0.mass}}
+ const save=()=>{const s={surf:{},car:{}};for(const k in SURF){for(const f in SURF[k])if(SURF[k][f]!==SURF0[k][f])(s.surf[k]=s.surf[k]||{})[f]=SURF[k][f]}
+  for(const f in TUNE)if(typeof TUNE[f]==='number'&&TUNE[f]!==CAR0[f]&&!['a','b','Iz','mass','fd'].includes(f))s.car[f]=TUNE[f];
+  for(const f of ['mass'])if(saved.car&&saved.car[f]!=null||TUNE.__massSet)s.car[f]=TUNE[f];
+  saved=s;try{localStorage.setItem(LS,JSON.stringify(s))}catch(e){}};
+ // ---------------------------------------------------------------- the tyre: Pacejka's Magic Formula, normalised so the peak is 1 at s = 1
+ //   y = sin(C·atan(B·s)), B = tan(π / 2C)  → rises steeply, peaks at s = 1, falls towards sin(Cπ/2) as s grows
+ const mf=(s,C)=>{const B=Math.tan(Math.PI/(2*C));return Math.sin(C*Math.atan(B*s))};
+ // ---------------------------------------------------------------- which surface, and the ground, under a point
+ const W=()=>window.__RALLY;
+ const wet=()=>{try{return weatherMode===3||window.__tofuWeather==='rain'}catch(e){return false}};
+ const snowy=()=>{try{return !!(window.__snowNow||window.__snow)||/[?&]wx=snow/.test(location.search)}catch(e){return false}};
+ const roadSurf=()=>W().surfaceKey||(snowy()?'snow':wet()?'mud':(W().surface||'gravel'));
+ const HMf=(x,z)=>{const G=window.akinaGround;return G&&G.HM?G.HM(x,z):roadElevation(x,z)};
+ // the road line height under a point (the drawn road is 15 cm above it), blending onto the drawn ground past the edge
+ const bumpK=()=>({gravel:2.6,mud:3,snow:1.8,ice:.6,tarmac:1,verge:4})[roadSurf()]||2;
+ function probe(x,z){const q=nearestInfo(x,z),i=q.index,wd=window.__wideAt?(__wideAt(i)||0):0,edge=5.1+wd,d=q.distance;
+  let y=roadElevation(x,z),s;
+  if(d>edge){const t=clamp((d-edge)/1.2,0,1),gy=HMf(x,z)-.15;y=y+(Math.max(gy,y-6)-y)*t;s=t>.35?'verge':roadSurf()}else s=roadSurf();
+  const bp=bumps(x,z)*(s==='verge'?bumpK()*1.25:bumpK());
+  return {y:y+bp,s,d,edge,i}}
+ // the bumps the car rides over: long gentle swells and shorter bumps (the fine texture is only drawn, never felt:
+ // sampled once a frame it would just rattle the springs)
+ const hsh=(i,j)=>{let x=(i*374761393+j*668265263)|0;x=(x^(x>>>13))*1274126177|0;return ((x^(x>>>16))>>>0)/4294967296};
+ const vn=(x,z)=>{const i=Math.floor(x),j=Math.floor(z),fx=x-i,fz=z-j,u=fx*fx*(3-2*fx),v=fz*fz*(3-2*fz),a=hsh(i,j),b=hsh(i+1,j),c=hsh(i,j+1),d=hsh(i+1,j+1);return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v};
+ const bumps=(x,z)=>(vn(x/19,z/19)-.5)*.035+(vn(x/6+31,z/6-7)-.5)*.018;
+ const ground=(x,z)=>probe(x,z).y;
+ // ---------------------------------------------------------------- state
+ const S={init:false,w:0,vx:0,vy:0,Y:0,vY:0,th:0,vth:0,ph:0,vph:0,wh:[0,0,0,0],Fx:[0,0,0,0],Fy:[0,0,0,0],Fz:[0,0,0,0],c:[0,0,0,0],gy:[0,0,0,0],gyP:[0,0,0,0],gv:[0,0,0,0],surf:['gravel','gravel','gravel','gravel'],
+  slipA:[0,0,0,0],surfSpin:0,slipK:[0,0,0,0],ax:0,ay:0,delta:0,gear:1,rpm:950,shift:0,air:false,lastNeed:0,lx:0,lz:0,clutch:1,out:0,stuck:0,warn:0,flip:0};
+ const cs=()=>{const m=TUNE.mass,L=TUNE.a+TUNE.b;return [m*g*TUNE.b/L/2/TUNE.kF,m*g*TUNE.b/L/2/TUNE.kF,m*g*TUNE.a/L/2/TUNE.kR,m*g*TUNE.a/L/2/TUNE.kR]};   // static compression per corner
+ // wheel layout: 0 front-left, 1 front-right, 2 rear-left, 3 rear-right (x forward, y right)
+ const WX=()=>[TUNE.a,TUNE.a,-TUNE.b,-TUNE.b],WY=()=>[-TUNE.track/2,TUNE.track/2,-TUNE.track/2,TUNE.track/2];
+ function wheelsWorld(){const fx=-Math.sin(yaw),fz=-Math.cos(yaw),rx=Math.cos(yaw),rz=-Math.sin(yaw),X=WX(),Y=WY();return X.map((l,k)=>({x:pos.x+fx*l+rx*Y[k],z:pos.z+fz*l+rz*Y[k]}))}
+ function reset(){carFig();const c=cs(),P=wheelsWorld();S.w=0;S.vx=speed||0;S.vy=0;S.th=0;S.vth=0;S.ph=0;S.vph=0;S.vY=0;
+  for(let k=0;k<4;k++){const p=probe(P[k].x,P[k].z);S.gy[k]=S.gyP[k]=p.y;S.gv[k]=0;S.surf[k]=p.s;S.wh[k]=S.vx/TUNE.R;S.Fx[k]=S.Fy[k]=0}
+  const gm=(S.gy[0]+S.gy[1]+S.gy[2]+S.gy[3])/4;S.Y=gm-(c[0]+c[1]+c[2]+c[3])/4;
+  // start level with the ground under the wheels (pitch / roll of the body relative to it: none)
+  S.init=true;S.lx=pos.x;S.lz=pos.z;S.out=0;S.stuck=0;S.warn=0;S.flip=0;S.gear=Math.max(1,gearNumber|0);S.rpm=engineRPM||TUNE.idle;S.air=false}
+ // ---------------------------------------------------------------- the engine
+ function torqueAt(rpm){const T=TUNE.torque;if(rpm<=T[0][0])return T[0][1];for(let k=1;k<T.length;k++)if(rpm<=T[k][0]){const a=T[k-1],b=T[k],u=(rpm-a[0])/(b[0]-a[0]);return a[1]+(b[1]-a[1])*u}return T[T.length-1][1]}
+ // ---------------------------------------------------------------- inputs
+ let stIn=0;
+ function inputs(dt){const pad=window.__padSteer!=null;
+  let raw=pad?clamp(window.__padSteer,-1,1):((keys.KeyA||keys.ArrowLeft)?1:0)-((keys.KeyD||keys.ArrowRight)?1:0);
+  if(pad){const dz=.07,a=Math.abs(raw);raw=a<dz?0:Math.sign(raw)*Math.pow((a-dz)/(1-dz),1.35)}
+  const v=Math.abs(S.vx),lock=TUNE.lock*Math.PI/180/(1+v/TUNE.lockSpd*.5);
+  if(pad)stIn=raw;else{const tgt=raw,rate=(tgt===0||Math.sign(tgt)!==Math.sign(stIn)?TUNE.steerBack:TUNE.steerRate);stIn+=clamp(tgt-stIn,-rate*dt,rate*dt)}
+  S.delta=stIn*lock;
+  const gas=keys.KeyW||keys.ArrowUp,brk=keys.KeyS||keys.ArrowDown,hand=!!keys.Space;
+  const gT=gas?(window.__padGas!=null?__padGas:1):0,bT=brk?(window.__padBrake!=null?__padBrake:1):0;
+  smoothedGas+=(gT-smoothedGas)*Math.min(1,dt*(window.__padActive?40:9));smoothedBrake+=(bT-smoothedBrake)*Math.min(1,dt*(window.__padActive?40:7));
+  return {gas:!!gas,brk:!!brk,hand,thr:smoothedGas,bk:smoothedBrake}}
+ // ---------------------------------------------------------------- one step of the car
+ function sim(h,I){const T=TUNE,m=T.mass,X=WX(),Yw=WY(),Lb=T.a+T.b,c0=cs();
+  // gearbox: automatic (or manual, E / Q), reverse from a stop on the brake
+  const ratio=S.gear<0?-T.rev:T.gears[clamp(S.gear,1,T.gears.length)-1];
+  // ---- drive torque at the shaft
+  const wF=(S.wh[0]+S.wh[1])/2,wR=(S.wh[2]+S.wh[3])/2,sp=T.split;
+  const wShaftH=I.hand?wF:sp*wF+(1-sp)*wR;   // handbrake: the rears are off the drive, the engine sees the fronts
+  const coupled=Math.abs(wShaftH*ratio*T.fd)*60/(2*Math.PI);
+  const throttleIn=S.gear<0?I.bk:I.thr;
+  let rpm=coupled,clutchSlip=false;
+  const launch=T.idle+throttleIn*3300;
+  if(coupled<launch&&Math.abs(S.gear)===1||coupled<T.idle){rpm=Math.max(coupled,Math.abs(S.gear)===1?launch:T.idle);clutchSlip=true}
+  // (the driver feeds the clutch in: while it slips it passes only a little more than the tyres can take)
+  const clutchCap=clutchSlip?1.3*T.mu0*(SURF[S.surf[0]]||SURF.gravel).grip*m*g*T.R:1e9;
+  S.rpm+=(rpm-S.rpm)*Math.min(1,h*(clutchSlip?9:40));
+  let Te=torqueAt(S.rpm)*T.power*throttleIn;
+  if(S.rpm>T.red)Te=0;                                    // the limiter
+  if(throttleIn<.05)Te=-(12+S.rpm*.0055)*(clutchSlip?0:1); // engine braking
+  if(S.shift>0)Te=0;
+  const Ts=clamp(Te*ratio*T.fd*T.eff,-clutchCap,clutchCap);                           // at the centre diff
+  let Tf,Tr;if(I.hand){Tf=Ts;Tr=0}else{const vc=clamp(T.lsdC*(wR-wF),-900,900);Tf=Ts*sp+vc;Tr=Ts*(1-sp)-vc}
+  const lf=clamp(T.lsdF*(S.wh[1]-S.wh[0]),-500,500),lr=I.hand?0:clamp(T.lsdR*(S.wh[3]-S.wh[2]),-700,700);
+  const Td=[Tf/2+lf/2,Tf/2-lf/2,Tr/2+lr/2,Tr/2-lr/2];
+  // brakes: the pedal (front-biased), the handbrake on the rears
+  const bF=T.brake*I.bk*(S.gear<0?0:1),bR=T.brake*(1-T.bias)/T.bias*I.bk*(S.gear<0?0:1);
+  const Tb=[bF,bF,bR,bR];
+  if(I.hand){Tb[2]+=T.hand;Tb[3]+=T.hand}
+  // ---- suspension: spring + damper + anti-roll bar per corner → the load on each tyre
+  const zc=k=>S.Y+X[k]*S.th-Yw[k]*S.ph, vzc=k=>S.vY+X[k]*S.vth-Yw[k]*S.vph;
+  const comp=[0,0,0,0],Fs=[0,0,0,0];
+  for(let k=0;k<4;k++){comp[k]=S.gy[k]-zc(k);S.c[k]=comp[k]}
+  const arb=[T.arbF*(comp[0]-comp[1]),T.arbR*(comp[2]-comp[3])];
+  let anyGround=false;
+  for(let k=0;k<4;k++){const c=comp[k];if(c<=0){Fs[k]=0;continue}anyGround=true;
+   const kk=k<2?T.kF:T.kR,cd=k<2?T.cF:T.cR,cv=S.gv[k]-vzc(k);
+   let F=kk*c+cd*cv*(cv>0?1:1.25);                         // a little firmer on rebound
+   const st=c0[k]+T.travel;if(c>st)F+=kk*12*(c-st)+cd*2*Math.max(0,cv);   // the bump stop
+   F+=(k===0?arb[0]:k===1?-arb[0]:k===2?arb[1]:-arb[1]);
+   Fs[k]=Math.max(0,F)}
+  S.air=!anyGround;
+  // ---- the tyres
+  const rel=k=>{const u=S.vx+S.w*Yw[k],v=S.vy-S.w*X[k];return [u,v]};
+  let Fxt=0,Fyt=0,Mz=0;
+  for(let k=0;k<4;k++){const sf=SURF[S.surf[k]]||SURF.gravel,Fz=Fs[k];S.Fz[k]=Fz;
+   const [u,v]=rel(k),d=k<2?S.delta:0,cd=Math.cos(d),sd=Math.sin(d);
+   const vl=u*cd-v*sd,vt=u*sd+v*cd;
+   // slips, with the usual low-speed floor on what they divide by
+   const den=Math.max(Math.abs(vl),2.2),kap=(S.wh[k]*T.R-vl)/den,alpha=Math.atan2(vt,Math.max(Math.abs(vl),1.2));
+   S.slipK[k]=kap;S.slipA[k]=alpha;
+   const aP=sf.aP*Math.PI/180,sx=kap/sf.kP,sy=Math.tan(alpha)/Math.tan(aP),s=Math.hypot(sx,sy);
+   const Fz0=m*g/4,mu=T.mu0*sf.grip*(1-T.loadSens*(Fz/Fz0-1));
+   let fl=0,ft=0;if(s>1e-6&&Fz>0){const F=mu*Fz*mf(s,sf.C);fl=F*sx/s;ft=-F*sy/s}
+   // relaxation: the force builds over a short rolling distance (and settles at a stop)
+   const kr=Math.min(1,(Math.hypot(vl,vt)+1.5)*h/T.relax);S.Fx[k]+=(fl-S.Fx[k])*kr;S.Fy[k]+=(ft-S.Fy[k])*kr;
+   const FL=S.Fx[k],FT=S.Fy[k];
+   // rolling drag (loose surfaces and the verge drag more)
+   const rr=-Math.sign(vl)*Math.min(Math.abs(vl)*4,1)*sf.roll*Fz;
+   const cfx=(FL+rr)*cd+FT*sd,cfy=-(FL+rr)*sd+FT*cd;
+   Fxt+=cfx;Fyt+=cfy;Mz+=Yw[k]*cfx-X[k]*cfy;
+   // the wheel spins up or down: drive torque against the tyre's own force, then the brakes
+   // the engine and gearbox turn with the driven wheels (clutch in): their inertia, geared up, slows how fast a wheel spins up
+   const share=I.hand?(k<2?.5:0):(k<2?sp/2:(1-sp)/2),Ieff=T.Iw+(clutchSlip||S.shift>0?0:T.Ie*(ratio*T.fd)**2*share);
+   let wv=S.wh[k]+(Td[k]-FL*T.R)/Ieff*h;
+   const bd=Tb[k]*(sf.brake)/Ieff*h;if(Math.abs(wv)<=bd)wv=0;else wv-=Math.sign(wv)*bd;
+   S.wh[k]=wv}
+  // air drag and the slope
+  const vmag=Math.hypot(S.vx,S.vy);Fxt-=T.drag*S.vx*vmag;Fyt-=T.drag*S.vy*vmag*2;
+  const slF=Math.atan2((S.gy[0]+S.gy[1])/2-(S.gy[2]+S.gy[3])/2,Lb),slR=Math.atan2((S.gy[0]+S.gy[2])/2-(S.gy[1]+S.gy[3])/2,T.track);
+  if(anyGround){Fxt-=m*g*Math.sin(slF);Fyt+=m*g*Math.sin(slR)}
+  // ---- the body in the plane (Monster's equations in the car's own frame)
+  if(anyGround){const ux=S.vx;S.vx+=(Fxt/m-S.vy*S.w)*h;S.vy+=(Fyt/m+ux*S.w)*h;S.w+=Mz/T.Iz*h}
+  else{S.w*=Math.exp(-h*.3)}
+  // standing still with no gas: parked (the tyres hold it)
+  if(Math.abs(S.vx)<.15&&Math.abs(S.vy)<.15&&I.thr<.05&&!I.brk){S.vx*=.9;S.vy*=.9;S.w*=.9}
+  S.ax=Fxt/m;S.ay=Fyt/m;
+  // ---- the body's heave, pitch and roll on its springs (the weight transfer)
+  let Fv=0,Mp=0,Mr=0;for(let k=0;k<4;k++){Fv+=Fs[k];Mp+=Fs[k]*X[k];Mr-=Fs[k]*Yw[k]}
+  Mp+=m*S.ax*T.cgH;Mr-=m*S.ay*T.cgH;
+  S.vY+=(Fv/m-g)*h;S.Y+=S.vY*h;
+  S.vth+=Mp/T.Ip*h;S.vph+=Mr/T.Ir*h;S.th+=S.vth*h;S.ph+=S.vph*h;
+  // the body can't sink through the ground (a hard landing bottoms out)
+  const gm=(S.gy[0]+S.gy[1]+S.gy[2]+S.gy[3])/4,lowY=gm-((c0[0]+c0[2])/2+T.travel+.06);if(S.Y<lowY){S.Y=lowY;if(S.vY<0)S.vY*=-.1}
+  S.th=clamp(S.th,-.35,.35);S.ph=clamp(S.ph,-.35,.35);
+  // ---- move
+  const fx=-Math.sin(yaw),fz=-Math.cos(yaw),rx=Math.cos(yaw),rz=-Math.sin(yaw);
+  pos.x+=(fx*S.vx+rx*S.vy)*h;pos.z+=(fz*S.vx+rz*S.vy)*h;yaw+=S.w*h;
+  // gearbox
+  if(S.shift>0)S.shift-=h;
+  return {clutchSlip,coupled}}
+ function gearbox(I,dt){const T=TUNE,n=T.gears.length,v=S.vx;
+  const rpmIn=gq=>Math.abs(S.vx/T.R*T.gears[gq-1]*T.fd)*60/(2*Math.PI);   // from road speed (a spinning wheel doesn't hold a gear)
+  // reverse: from (almost) a stop, hold the brake; forward again with the gas
+  if(S.gear>0&&v<.6&&I.brk&&!I.gas){S.revT=(S.revT||0)+dt;if(S.revT>.35){S.gear=-1;S.revT=0}}else S.revT=0;
+  if(S.gear<0){if(I.gas&&v>-.6)S.gear=1;gearNumber=1;window.__rev={on:S.gear<0};return}
+  window.__rev=null;
+  if(window.__manualOn&&__manualOn()){const q=window.__shiftReq||0;window.__shiftReq=0;
+   if(q>0&&S.gear<n){S.gear++;S.shift=.14;window.__rumbleHit&&__rumbleHit('up',1)}
+   else if(q<0&&S.gear>1){if(rpmIn(S.gear-1)<T.red+200){S.gear--;S.shift=.1;window.__rumbleHit&&__rumbleHit('down',1);if(!I.gas)window.__blipT=.17}else window.__shiftDenied=performance.now()}}
+  else if(S.shift<=0){const r=rpmIn(S.gear);
+   if(S.gear<n&&r>(I.thr>.5?T.red-350:T.red-1100)){S.gear++;S.shift=.16;window.__rumbleHit&&__rumbleHit('up',1)}
+   else if(S.gear>1&&rpmIn(S.gear-1)<T.red-900&&(r<(I.thr>.5?3300:2300)||(I.brk&&r<4200))){S.gear--;S.shift=.1;window.__rumbleHit&&__rumbleHit('down',1);if(!I.gas)window.__blipT=.17}}
+  gearNumber=S.gear}
+ // ---------------------------------------------------------------- the drivable band and the reset (item 8)
+ // The band: from the road edge out to 18 m wherever the ground stays near the road's own level (an open verge, a field, a
+ // forest floor). Where the ground climbs or falls away hard it ends sooner (never less than 6 m past the edge). You're
+ // only put back after 1.5 s outside it (with an OFF COURSE warning first), on your roof, or stuck for 3 s.
+ let BANDT=null;
+ function band(){if(BANDT)return BANDT;const R=W();if(!R||!R.ready)return null;const n=centers.length,out=[new Float32Array(n),new Float32Array(n)];
+  for(let i=0;i<n;i++){const p=centers[i],t=tangents[i],sx=-t.z,sz=t.x,wd=window.__wideAt?(__wideAt(i)||0):0,edge=5.1+wd;
+   for(const [k,sg] of [[0,-1],[1,1]]){let ok=edge;for(let d=edge+1;d<=edge+18;d+=1){const x=p.x+sx*sg*d,z=p.z+sz*sg*d,yp=roadElevation(x,z);const q=nearestInfo(x,z);if(q.index!==i&&Math.abs(q.index-i)>12&&q.distance<d-2){ok=d;break}   /* another stretch of road: that's still the stage */
+     if(Math.abs(HMf(x,z)-yp)>3.2)break;ok=d}
+    out[k][i]=Math.max(edge+6,ok+1.5)}}
+  BANDT=out;return out}
+ let warnEl=null;function warn(on,txt){if(!warnEl){warnEl=document.createElement('div');warnEl.style.cssText="position:fixed;left:50%;top:22%;transform:translateX(-50%);z-index:57;pointer-events:none;padding:.25em .9em;font:400 clamp(26px,3.6vw,52px) Bangers,Impact,sans-serif;letter-spacing:.14em;color:#ffe14a;background:rgba(20,16,28,.82);border:3px solid #ffe14a;transform-origin:50% 50%;transition:opacity .15s;opacity:0";document.body.appendChild(warnEl)}
+  if(txt)warnEl.textContent=txt;warnEl.style.opacity=on?1:0}
+ function checks(dt,I){const R=W(),B=band();if(!R||!R.putBack)return;
+  const q=nearestInfo(pos.x,pos.z),i=q.index,p=centers[i],t=tangents[i],off=(pos.x-p.x)*(-t.z)+(pos.z-p.z)*t.x,sg=off>0?1:0;
+  const lim=B?B[sg][i]:999,out=Math.abs(off)>lim&&countdown<=0&&!finished;
+  S.out=out?S.out+dt:Math.max(0,S.out-dt*2);
+  const slow=Math.abs(S.vx)<1&&Math.abs(S.vy)<1;S.stuck=slow&&(I.gas||I.brk||q.distance>5.1)?S.stuck+dt:0;
+  S.flip=(Math.abs(S.ph)>.33||Math.abs(S.th)>.33)?S.flip+dt:0;
+  const why=S.out>.25?'OFF COURSE':S.stuck>1.6?'STUCK':null;warn(!!why&&!finished,why);
+  if(S.out>1.5||S.stuck>3||S.flip>1.2){warn(false);R.offStage&&R.offStage();S.out=S.stuck=S.flip=0}}
+ // ---------------------------------------------------------------- rails (only at the drops): solid, nothing more
+ function rails(){const R=W();if(!R||!R.railAt)return;const q=nearestInfo(pos.x,pos.z),i=q.index,p=centers[i],t=tangents[i],sx=-t.z,sz=t.x,off=(pos.x-p.x)*sx+(pos.z-p.z)*sz,sg=Math.sign(off)||1;
+  if(!R.railAt(i,sg))return;const lim=4.48+(window.__wideAt?(__wideAt(i)||0):0);if(Math.abs(off)<=lim)return;
+  const over=Math.abs(off)-lim;pos.x-=sx*sg*over;pos.z-=sz*sg*over;
+  const fx=-Math.sin(yaw),fz=-Math.cos(yaw),rx=Math.cos(yaw),rz=-Math.sin(yaw),vx=fx*S.vx+rx*S.vy,vz=fz*S.vx+rz*S.vy,nx=sx*sg,nz=sz*sg,vn=vx*nx+vz*nz;
+  if(vn>0){const e=.2,fr=.25,tx=vx-nx*vn,tz=vz-nz*vn,nvx=tx*(1-fr*Math.min(1,vn/10))-nx*vn*e,nvz=tz*(1-fr*Math.min(1,vn/10))-nz*vn*e;S.vx=nvx*fx+nvz*fz;S.vy=nvx*rx+nvz*rz;S.w*=.6;
+   const now=performance.now();if(vn>1.2&&now-(S.hitT||0)>280){S.hitT=now;try{rivalBumpSound(Math.min(1,vn/14))}catch(e){}window.__rumbleHit&&__rumbleHit(vn>9?'crash':'rail',Math.min(1,vn/14));camShake=Math.max(camShake||0,.2+Math.min(.6,vn/20))}}}
+ // ---------------------------------------------------------------- per frame
+ const SUB=1/600;
+ function drive(dt){const gasK=keys.KeyW||keys.ArrowUp;updateBackfire(dt,gasK);started=true;if(!finished)elapsed+=dt/(window.__gameK||1);
+  if(!S.init||Math.hypot(pos.x-S.lx,pos.z-S.lz)>4)reset();
+  carFig();const I=inputs(dt);gearbox(I,dt);
+  // the ground and surface under each wheel, once a frame (their vertical speed feeds the dampers)
+  const P=wheelsWorld();for(let k=0;k<4;k++){const pr=probe(P[k].x,P[k].z);S.gv[k]+=(clamp((pr.y-S.gy[k])/Math.max(.004,dt),-2.5,2.5)-S.gv[k])*.5;S.gy[k]=pr.y;S.surf[k]=pr.s}
+  // (sync from anything outside that moved the car: trees, tape, the reset)
+  S.vx=speed;S.vy=sideVel;
+  let n=Math.min(40,Math.ceil(dt/SUB)),h=dt/n,info;for(let k=0;k<n;k++)info=sim(h,I);
+  speed=S.vx;sideVel=S.vy;rails();
+  // for the rest of the game: the engine, the slide, the lean, the rumble
+  engineRPM=S.rpm;shiftPause=Math.max(0,S.shift);
+  const spin=Math.max(...S.slipK.map(Math.abs));S.surfSpin=spin;
+  steer=S.delta/(.55);steerVelocity=0;canyonVisualYaw=0;airHeight=0;
+  driftAngle=Math.atan2(S.vy,Math.max(3,Math.abs(S.vx)));tractionSlip=0;
+  roadRumble=Math.min(1.4,Math.abs(S.vx)/38+Math.abs(S.vy)/13);
+  window.__steerN=S.delta/Math.max(.01,TUNE.lock*Math.PI/180);window.__latA=S.ay;window.__rpWheelSpin=spin;
+  const DS=window.__driftState;if(DS){DS.beta=driftAngle;DS.dir=0;DS.latch=false;DS.v=speed;DS.hand=I.hand}
+  // pos.y is the ground under the car (the camera and the rest follow it); the body rides above it
+  const gm=(S.gy[0]+S.gy[1]+S.gy[2]+S.gy[3])/4,c0=cs(),bodyH=S.Y+(c0[0]+c0[1]+c0[2]+c0[3])/4;
+  pos.y=Math.max(gm,bodyH);crestLoad=clamp((S.Fz[0]+S.Fz[1]+S.Fz[2]+S.Fz[3])/(TUNE.mass*g),.4,1.6);
+  if(window.__RALLY&&__RALLY.step)__RALLY.step(dt);   // trees and tape (they move speed / sideVel)
+  S.vx=speed;S.vy=sideVel;
+  checks(dt,I);
+  S.lx=pos.x;S.lz=pos.z;
+  const info2=nearestInfo(pos.x,pos.z),onRoad=info2.distance<5.1+(window.__wideAt?__wideAt(info2.index):0);
+  // the start line is still one-way
+  {const st=tougeCenters[0],ax=tougeTangents[0],fxs=pos.x-st.x,fzs=pos.z-st.z,lo=fxs*ax.x+fzs*ax.z;if(lo<0&&progress<20&&Math.hypot(fxs,fzs)<25){pos.x-=ax.x*lo;pos.z-=ax.z*lo;S.vx=speed=Math.max(0,speed)}}
+  if(info2.index>progress-23&&info2.index<progress+125)progress=Math.max(progress,info2.index);
+  for(let k=0;k<3;k++)if(splitTimes[k]===null&&progress>=(stageFinishIndex)*(k+1)/3){splitTimes[k]=elapsed;document.getElementById('splitHud').textContent=k===2?'FINISH SPLIT · '+fmt(elapsed):'SPLIT '+(k+1)+' · '+fmt(elapsed)+'  |  NEXT '+(k+2)+'/3'}
+  // the body's own motion, for the pose
+  const c=cs();const gpit=Math.atan2((S.gy[0]+S.gy[1]-S.gy[2]-S.gy[3])/2,TUNE.a+TUNE.b),grol=Math.atan2((S.gy[0]+S.gy[2]-S.gy[1]-S.gy[3])/2,TUNE.track);
+  S.pose={heave:bodyH-gm,pitch:S.th-gpit,roll:-(S.ph-grol),ground:gm,wheel:[0,1,2,3].map(k=>Math.max(0,-S.c[k]))};
+  updateFinishState();updatePlayerVehiclePose(dt);if(S.surf.some(k=>k==='tarmac'))updatePlayerDriftVisuals(dt,I.hand&&Math.abs(speed)>1.5,onRoad);updateDrivingHud(dt)}
+ // ---------------------------------------------------------------- the tuning panel (item 7 / 9): ` or F8
+ let panel=null;
+ const ROWS=[['CAR',null],
+  ['mass','Mass (kg)',900,1800,10],['Ie','Engine inertia',.02,.5,.01],['cgH','CG height (m)',.3,.8,.01],['Iz','Yaw inertia',1000,3200,50],['a','CG to front axle (m)',.9,1.6,.01],['b','CG to rear axle (m)',.9,1.6,.01],
+  ['power','Power ×',.5,1.8,.05],['split','Front torque share',0,1,.01],['lsdC','Centre diff lock',0,300,5],['lsdF','Front LSD',0,300,5],['lsdR','Rear LSD',0,300,5],
+  ['kF','Front spring (N/m)',10000,90000,1000],['kR','Rear spring (N/m)',10000,90000,1000],['cF','Front damper',800,9000,100],['cR','Rear damper',800,9000,100],
+  ['arbF','Front anti-roll',0,40000,500],['arbR','Rear anti-roll',0,40000,500],['travel','Bump travel (m)',.06,.3,.01],
+  ['lock','Steering lock (deg)',10,45,1],['lockSpd','Lock speed (m/s)',8,80,1],['steerRate','Key steer speed',.8,8,.1],['steerBack','Key return speed',.8,10,.1],
+  ['brake','Brake torque',400,3500,50],['bias','Brake bias (front)',.4,.85,.01],['hand','Handbrake torque',500,5000,100],
+  ['mu0','Tarmac grip μ',.6,1.6,.01],['loadSens','Load sensitivity',0,.3,.01],['relax','Tyre relaxation (m)',.05,1.5,.05]];
+ const SROWS=[['grip','grip',.05,1.4,.01],['brake','brake',.1,1.5,.05],['aP','peak slip°',2,25,.5],['kP','peak spin',.04,.4,.01],['C','curve shape',1.05,1.95,.01],['roll','drag',0,.25,.005]];
+ function buildPanel(){panel=document.createElement('div');panel.id='rpTune';panel.style.cssText='position:fixed;right:10px;top:10px;bottom:10px;width:360px;overflow:auto;z-index:80;background:rgba(16,14,22,.92);color:#eee;font:12px/1.3 system-ui,sans-serif;padding:10px 12px;border:2px solid #ffe14a;border-radius:6px;display:none';
+  const row=(lab,get,set,mn,mx,st)=>{const d=document.createElement('label');d.style.cssText='display:grid;grid-template-columns:130px 1fr 54px;gap:6px;align-items:center;margin:2px 0';
+   const sp=document.createElement('span');sp.textContent=lab;const r=document.createElement('input');r.type='range';r.min=mn;r.max=mx;r.step=st;r.value=get();const o=document.createElement('span');o.textContent=(+get()).toFixed(st<1?(st<.01?3:2):0);o.style.textAlign='right';
+   r.oninput=()=>{set(+r.value);o.textContent=(+r.value).toFixed(st<1?(st<.01?3:2):0);save()};r.onchange=()=>r.blur();r.addEventListener('keydown',e=>e.preventDefault());d.append(sp,r,o);return d};
+  const h=t=>{const e=document.createElement('div');e.textContent=t;e.style.cssText='margin:10px 0 4px;font-weight:700;color:#ffe14a;letter-spacing:.08em';return e};
+  panel.append(Object.assign(document.createElement('div'),{innerHTML:'<b style="font-size:14px">RALLY TUNING</b> <span style="opacity:.7">( ` or F8 to hide · saved in this browser )</span>'}));
+  const info=document.createElement('div');info.id='rpInfo';info.style.cssText='margin:6px 0;font:11px/1.35 ui-monospace,monospace;color:#9fe;white-space:pre';panel.append(info);
+  for(const r of ROWS){if(!r[1]){panel.append(h(r[0]));continue}const [k,lab,mn,mx,st]=r;panel.append(row(lab,()=>TUNE[k],v=>{TUNE[k]=v;if(k==='mass')TUNE.__massSet=1;if(saved.car==null)saved.car={};},mn,mx,st))}
+  for(const s of Object.keys(SURF)){panel.append(h('SURFACE · '+s.toUpperCase()));for(const [k,lab,mn,mx,st] of SROWS)panel.append(row(lab,()=>SURF[s][k],v=>{SURF[s][k]=v},mn,mx,st))}
+  const bt=document.createElement('button');bt.textContent='Reset everything to defaults';bt.style.cssText='margin:12px 0;padding:6px 10px';bt.onclick=()=>{try{localStorage.removeItem(LS)}catch(e){}saved={};Object.assign(TUNE,CAR0);lastCar=null;carFig();for(const k in SURF)Object.assign(SURF[k],SURF0[k]);panel.remove();panel=null;togglePanel()};
+  const cp=document.createElement('button');cp.textContent='Copy settings';cp.style.cssText='margin:12px 8px;padding:6px 10px';cp.onclick=()=>{try{navigator.clipboard.writeText(JSON.stringify({car:TUNE,surf:SURF}))}catch(e){}};
+  panel.append(bt,cp);document.body.appendChild(panel)}
+ function togglePanel(){if(!panel)buildPanel();panel.style.display=panel.style.display==='none'?'block':'none'}
+ addEventListener('keydown',e=>{if(e.code==='Backquote'||e.code==='F8'){e.preventDefault();togglePanel()}},true);
+ setInterval(()=>{if(!panel||panel.style.display==='none')return;const el=document.getElementById('rpInfo');if(!el)return;
+  el.textContent=`${(Math.abs(S.vx)*3.6).toFixed(0)} km/h  gear ${S.gear}  ${S.rpm.toFixed(0)} rpm\nload  FL ${S.Fz[0].toFixed(0)}  FR ${S.Fz[1].toFixed(0)}  RL ${S.Fz[2].toFixed(0)}  RR ${S.Fz[3].toFixed(0)}\nslip° ${S.slipA.map(a=>(a*57.3).toFixed(0)).join(' ')}   spin ${S.slipK.map(a=>a.toFixed(2)).join(' ')}\nsurface ${S.surf.join(' ')}`},200);
+ // ---------------------------------------------------------------- hooks for the rest of the game
+ window.__RP={on:()=>!!window.__RALLY&&!window.__lotOn,drive,ground,probe,S,TUNE,SURF,SURF0,reset:()=>{S.init=false},band:()=>band(),wheels:wheelsWorld};
+})();
+// ============================================================================================
+// SURFACE EFFECTS · (Rad Rally build 6) sound, spray, dust and tracks from the surface under each wheel (item 5)
+// FX below is the table: one entry per surface, with its sound, spray, dust and track settings. Each wheel picks its own
+// entry, so two wheels on the verge sound and spray differently on that side. Effects only: grip lives in the physics.
+// Add a surface (mud, ice ...) by adding an entry here and one in the physics table (SURF).
+// ============================================================================================
+(()=>{if(!window.__RALLY)return;
+ const FX={
+  //            sound: loop playback rate / low-pass (Hz) / level / how much harsher a slide gets; squeal: tarmac squeal allowed
+  //            spray: material thrown behind (count per metre, colour, size); dust: cloud colour / size / life / density; track: colour / opacity
+  gravel:{sound:{rate:1,  lp:7000,vol:.55,harsh:.6, squelch:0,squeak:0,thump:0,ping:1},  spray:{n:3.2,col:[.24,.18,.13],col2:[.36,.28,.2],size:.13,puff:.4,up:3.2,life:.9},
+          dust:{col:'road',size:4.2,life:4,n:1.5,alpha:.5},track:{col:0x3a2c1f,op:.34,heavy:.55},shake:0},
+  mud:   {sound:{rate:.78,lp:1600,vol:.6, harsh:.4, squelch:1,squeak:0,thump:0,ping:.15},spray:{n:2.6,col:[.14,.10,.07],col2:[.22,.16,.11],size:.15,puff:.25,up:2.4,life:.8},
+          dust:null,track:{col:0x24180f,op:.5,heavy:.7},shake:0},
+  snow:  {sound:{rate:.72,lp:950, vol:.32,harsh:.35,squelch:0,squeak:1,thump:0,ping:0},  spray:{n:2.4,col:[.93,.95,1],col2:[.82,.86,.94],size:.14,puff:.6,up:2.8,life:.8},
+          dust:{col:[.95,.97,1],size:2.4,life:1.8,n:.8,alpha:.3,sparkle:1},track:{col:0x8e9bb4,op:.32,heavy:.5},shake:0},
+  ice:   {sound:{rate:.9, lp:2500,vol:.15,harsh:.2, squelch:0,squeak:0,thump:0,ping:0},  spray:{n:.5,col:[.85,.9,1],col2:[.95,.97,1],size:.1,up:1.5,life:.5},
+          dust:{col:[.95,.97,1],size:1.2,life:.9,n:.2,alpha:.2,sparkle:1},track:{col:0xa9b7cc,op:.15,heavy:.3},shake:0},
+  verge: {sound:{rate:.6, lp:650, vol:.6, harsh:.3, squelch:0,squeak:0,thump:1,ping:0},  spray:{n:2.4,col:[.2,.27,.1],col2:[.24,.17,.11],size:.15,puff:.3,up:3.4,life:1},
+          dust:{col:[.55,.5,.38],size:2.2,life:1.8,n:.25,alpha:.16},track:{col:0x34401c,op:.38,heavy:.55},shake:.12},
+  tarmac:{sound:null,squeal:true,spray:null,dust:null,track:null,shake:0}};
+ window.__surfFX=FX;
+ const clamp=(x,a,b)=>x<a?a:x>b?b:x,RP=()=>window.__RP;
+ const wetNow=()=>{try{return weatherMode===3||window.__tofuWeather==='rain'}catch(e){return false}};
+ const nightK=()=>{try{const w=window.__tofuWeather;return w==='sunset'?.45:1}catch(e){return 1}};
+ // ---------------------------------------------------------------- particles: one Points cloud, soft or hard dots, own colour and fade
+ const MAXP=2600,P={x:new Float32Array(MAXP),y:new Float32Array(MAXP),z:new Float32Array(MAXP),vx:new Float32Array(MAXP),vy:new Float32Array(MAXP),vz:new Float32Array(MAXP),
+  life:new Float32Array(MAXP),max:new Float32Array(MAXP),s0:new Float32Array(MAXP),s1:new Float32Array(MAXP),a0:new Float32Array(MAXP),g:new Float32Array(MAXP),drag:new Float32Array(MAXP),soft:new Float32Array(MAXP),spark:new Float32Array(MAXP)};
+ let cur=0;
+ const geo=new THREE.BufferGeometry(),pos3=new Float32Array(MAXP*3),col3=new Float32Array(MAXP*3),alpha=new Float32Array(MAXP),size=new Float32Array(MAXP),soft=new Float32Array(MAXP),spark=new Float32Array(MAXP);
+ geo.setAttribute('position',new THREE.BufferAttribute(pos3,3));geo.setAttribute('color',new THREE.BufferAttribute(col3,3));geo.setAttribute('alpha',new THREE.BufferAttribute(alpha,1));
+ geo.setAttribute('psize',new THREE.BufferAttribute(size,1));geo.setAttribute('soft',new THREE.BufferAttribute(soft,1));geo.setAttribute('spark',new THREE.BufferAttribute(spark,1));
+ const mat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,vertexColors:true,uniforms:{scale:{value:600},light:{value:1},time:{value:0}},
+  vertexShader:`attribute float alpha;attribute float psize;attribute float soft;attribute float spark;uniform float scale;uniform float time;varying vec3 vC;varying float vA;varying float vS;
+   void main(){vec4 mv=modelViewMatrix*vec4(position,1.0);gl_Position=projectionMatrix*mv;gl_PointSize=max(2.5,psize*scale/max(.5,-mv.z));vC=color;vS=soft;
+    float tw=spark>0.0?(.6+.4*sin(time*23.0+position.x*7.1+position.z*5.3)):1.0;vA=alpha*tw;if(spark>0.0&&fract(sin(dot(position.xz,vec2(12.9,78.2)))*43758.5+time*.7)>.93)vC=vec3(1.4);}`,
+  fragmentShader:`uniform float light;varying vec3 vC;varying float vA;varying float vS;
+   void main(){vec2 d=gl_PointCoord-.5;float r=length(d)*2.0;if(r>1.0)discard;float a=vS>.5?(1.0-r)*(1.0-r):(r<.7?1.0:1.0-(r-.7)/.3);gl_FragColor=vec4(vC*light,a*vA);}`});
+ const cloud=new THREE.Points(geo,mat);cloud.frustumCulled=false;cloud.name='rallyFX';cloud.userData.keep=true;cloud.renderOrder=3;
+ function emit(x,y,z,vx,vy,vz,life,s0,s1,a0,c,grav,drag,isSoft,sp){const k=cur++%MAXP;P.x[k]=x;P.y[k]=y;P.z[k]=z;P.vx[k]=vx;P.vy[k]=vy;P.vz[k]=vz;P.life[k]=P.max[k]=life;P.s0[k]=s0;P.s1[k]=s1;P.a0[k]=a0;P.g[k]=grav;P.drag[k]=drag;P.soft[k]=isSoft?1:0;P.spark[k]=sp?1:0;col3[k*3]=c[0];col3[k*3+1]=c[1];col3[k*3+2]=c[2]}
+ function stepParticles(dt){const wind=[.35,0,.2];
+  for(let k=0;k<MAXP;k++){if(P.life[k]<=0){alpha[k]=0;continue}P.life[k]-=dt;const t=1-P.life[k]/P.max[k];
+   P.vy[k]-=P.g[k]*dt;const dr=Math.exp(-P.drag[k]*dt);P.vx[k]=P.vx[k]*dr+wind[0]*(1-dr);P.vz[k]=P.vz[k]*dr+wind[2]*(1-dr);P.vy[k]*=P.soft[k]?dr:1;
+   P.x[k]+=P.vx[k]*dt;P.y[k]+=P.vy[k]*dt;P.z[k]+=P.vz[k]*dt;
+   if(!P.soft[k]&&P.vy[k]<0&&P.y[k]<(P.gy||-1e9)){}
+   pos3[k*3]=P.x[k];pos3[k*3+1]=P.y[k];pos3[k*3+2]=P.z[k];size[k]=P.s0[k]+(P.s1[k]-P.s0[k])*Math.sqrt(t);
+   alpha[k]=P.a0[k]*(P.soft[k]?Math.min(1,t*6)*(1-t):(1-t*t));soft[k]=P.soft[k];spark[k]=P.spark[k];if(P.life[k]<=0)alpha[k]=0}
+  for(const n of ['position','color','alpha','psize','soft','spark'])geo.attributes[n].needsUpdate=true}
+ // ---------------------------------------------------------------- tracks: per surface, a light and a heavy (sliding) set of quads
+ const TR={},TN=1400,tg=new THREE.PlaneGeometry(.24,1);tg.rotateX(-Math.PI/2);
+ function trackSet(key){if(TR[key])return TR[key];const f=FX[key]&&FX[key].track;if(!f)return null;const mk=op=>{const m=new THREE.InstancedMesh(tg,new THREE.MeshBasicMaterial({color:f.col,transparent:true,opacity:op,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3}),TN);
+   m.count=TN;const z=new THREE.Matrix4().makeScale(0,0,0);for(let i=0;i<TN;i++)m.setMatrixAt(i,z);m.frustumCulled=false;m.renderOrder=2;m.userData.keep=true;m.name='rallyTracks';root.add(m);return {m,i:0}};
+  return TR[key]={light:mk(f.op),heavy:mk(f.heavy)}}
+ const M4=new THREE.Matrix4(),Q=new THREE.Quaternion(),E=new THREE.Euler(),V=new THREE.Vector3(),SC=new THREE.Vector3(1,1,1);
+ function stamp(key,heavy,x,y,z,h,len){const s=trackSet(key);if(!s)return;const t=heavy?s.heavy:s.light;E.set(0,h,0);Q.setFromEuler(E);V.set(x,y,z);SC.set(1,1,len);M4.compose(V,Q,SC);t.m.setMatrixAt(t.i,M4);t.i=(t.i+1)%TN;t.m.instanceMatrix.needsUpdate=true}
+ // ---------------------------------------------------------------- sound: a gravel loop per side (left / right), each with its own filter and pan
+ let A=null;
+ function audio(){if(A)return A;try{if(typeof audioCtx==='undefined'||!audioCtx||typeof audioMaster==='undefined'||!audioMaster)return null}catch(e){return null}
+  A={ctx:audioCtx,sides:[],buf:null,pingT:0,thumpT:[0,0]};
+  fetch('assets/audio/gravel.mp3').then(r=>r.arrayBuffer()).then(b=>audioCtx.decodeAudioData(b)).then(buf=>{A.buf=buf;
+   for(const pan of [-.6,.6]){const src=audioCtx.createBufferSource();src.buffer=buf;src.loop=true;src.loopStart=Math.min(.2,buf.duration*.1);src.loopEnd=buf.duration-.05;
+    const hp=audioCtx.createBiquadFilter();hp.type='highpass';hp.frequency.value=60;const lp=audioCtx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=6000;
+    const sh=audioCtx.createBiquadFilter();sh.type='lowshelf';sh.frequency.value=220;sh.gain.value=0;const g=audioCtx.createGain();g.gain.value=0;
+    const p=audioCtx.createStereoPanner?audioCtx.createStereoPanner():null;src.connect(hp).connect(lp).connect(sh).connect(g);if(p){p.pan.value=pan;g.connect(p).connect(audioMaster)}else g.connect(audioMaster);
+    src.start(audioCtx.currentTime+Math.random()*.3,Math.random()*buf.duration*.5);
+    // the snow squeak: filtered noise, only on snow
+    const nb=audioCtx.createBuffer(1,audioCtx.sampleRate,audioCtx.sampleRate),d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+    const ns=audioCtx.createBufferSource();ns.buffer=nb;ns.loop=true;const bp=audioCtx.createBiquadFilter();bp.type='bandpass';bp.frequency.value=2300;bp.Q.value=6;const ng=audioCtx.createGain();ng.gain.value=0;
+    ns.connect(bp).connect(ng);if(p)ng.connect(p);else ng.connect(audioMaster);ns.start();
+    A.sides.push({src,lp,sh,g,ng,bp,pan:p})}}).catch(e=>console.warn('gravel.mp3',e));
+  return A}
+ function ping(k){const a=A;if(!a)return;const c=a.ctx,t=c.currentTime,o=c.createOscillator(),g=c.createGain(),p=c.createStereoPanner?c.createStereoPanner():null;o.type='triangle';o.frequency.setValueAtTime(2600+Math.random()*2400,t);o.frequency.exponentialRampToValueAtTime(1800+Math.random()*900,t+.05);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.05*k,t+.002);g.gain.exponentialRampToValueAtTime(.0005,t+.07+Math.random()*.05);o.connect(g);if(p){p.pan.value=(Math.random()-.5)*1.2;g.connect(p).connect(audioMaster)}else g.connect(audioMaster);o.start(t);o.stop(t+.14)}
+ function thump(k,pan){const a=A;if(!a)return;const c=a.ctx,t=c.currentTime,o=c.createOscillator(),g=c.createGain(),p=c.createStereoPanner?c.createStereoPanner():null;o.type='sine';o.frequency.setValueAtTime(70+Math.random()*40,t);o.frequency.exponentialRampToValueAtTime(38,t+.12);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.22*k,t+.006);g.gain.exponentialRampToValueAtTime(.001,t+.16);o.connect(g);if(p){p.pan.value=pan;g.connect(p).connect(audioMaster)}else g.connect(audioMaster);o.start(t);o.stop(t+.2)}
+ // ---------------------------------------------------------------- per frame
+ let root=null,last=performance.now(),acc=[0,0,0,0],dustAcc=[0,0,0,0],sprayAcc=[0,0,0,0],T=0;
+ const roadCol=()=>[.56,.44,.32];   // the dry stage's dust: the road's own tan (the road texture carries its colour, so the material colour can't be used)
+ function tick(){requestAnimationFrame(tick);const now=performance.now(),dt=Math.min(.05,(now-last)/1000);last=now;if(!window.__fxManual)step(dt)}
+ window.__surfFXstep=dt=>step(dt);
+ function step(dt){T+=dt;
+  const R=RP();if(!R||!window.__RALLY||!R.on())return;
+  if(!root){if(!window.__RALLY.root)return;root=new THREE.Group();root.name='rallyFXroot';root.userData.keep=true;root.add(cloud);__RALLY.root.add(root)}
+  mat.uniforms.time.value=T;mat.uniforms.light.value=nightK();try{mat.uniforms.scale.value=innerHeight*.5/Math.tan((camera.fov||60)*Math.PI/360)}catch(e){}
+  const S=R.S,live=courseChosen&&countdown<=0&&!window.__gamePaused&&!storyActive,v=Math.hypot(S.vx,S.vy);
+  // which surfaces are under the car (the tarmac squeal only where a wheel is on tarmac)
+  let tar=0;for(const s of S.surf)if((FX[s]||{}).squeal)tar++;window.__rpSquealK=tar/4;
+  stepParticles(dt);
+  if(!live||!S.init){setSound(null,0);return}
+  const W=R.wheels(),fx=-Math.sin(yaw),fz=-Math.cos(yaw),rx=Math.cos(yaw),rz=-Math.sin(yaw),wet=wetNow();
+  const vxw=fx*S.vx+rx*S.vy,vzw=fz*S.vx+rz*S.vy;
+  const side=[{lvl:0,harsh:0,s:null},{lvl:0,harsh:0,s:null}];let shake=0;
+  for(let k=0;k<4;k++){let key=S.surf[k];if(key==='gravel'&&wet)key='mud';const F=FX[key];if(!F)continue;
+   const spin=Math.abs(S.slipK[k]),slideA=Math.abs(S.slipA[k]),slide=clamp((slideA-.1)/.35,0,1),spinK=clamp((spin-.08)/.5,0,1),wv=Math.abs(S.wh[k]*.31);
+   const work=clamp(Math.max(slide,spinK)+(k>1?S.slipK[k]>0?spinK*.5:0:0),0,1);
+   const sd=k%2;if(F.sound){const lv=clamp(v/22,0,1.2);if(lv*F.sound.vol>side[sd].lvl*(side[sd].s?side[sd].s.vol:1)){side[sd].lvl=lv;side[sd].s=F.sound}side[sd].harsh=Math.max(side[sd].harsh,work)}
+   shake=Math.max(shake,F.shake*clamp(v/20,0,1));
+   const p=W[k],gy=S.gy[k]+.17;
+   // tracks: every ~0.9 m rolled, heavier when the tyre slides or spins
+   acc[k]+=Math.max(v,wv)*dt;if(F.track&&acc[k]>.9){const h=Math.atan2(-(vxw),-(vzw));stamp(key,work>.35,p.x,gy,p.z,v>1?h:yaw,Math.min(1.6,acc[k]+.1));acc[k]=0}
+   // spray off the tyre: a roost thrown back, much more under power or in a slide; the outside wheels throw it sideways in a drift
+   if(F.spray&&(v>2||wv>3)){const rate=F.spray.n*(v*.35+spin*40*(k>1?1:.7)+slide*v*.9);sprayAcc[k]+=rate*dt;
+    while(sprayAcc[k]>=1){sprayAcc[k]-=1;const back=2+spin*10+Math.random()*3,lat=-Math.sign(S.vy||1)*(slide*v*.35)*(Math.random()*.8+.4),up=F.spray.up*(.5+Math.random()*.8)*(1+slide*.6);
+     const bx=-fx*back+rx*lat+vxw*.35,bz=-fz*back+rz*lat+vzw*.35,c=Math.random()<.5?F.spray.col:F.spray.col2;
+     const sm=.5+Math.random()*.9;emit(p.x+(Math.random()-.5)*.3,gy+.05,p.z+(Math.random()-.5)*.3,bx+(Math.random()-.5)*1.5,up,bz+(Math.random()-.5)*1.5,F.spray.life*(.6+Math.random()*.6),F.spray.size*sm,F.spray.size*sm*.9,1,c,9.8,.4,false,false);if(F.spray.puff&&Math.random()<F.spray.puff){const pc=key==='gravel'?roadCol().map(x=>x*.8):F.spray.col2;emit(p.x,gy+.15,p.z,bx*.5,up*.35,bz*.5,.5+Math.random()*.4,.35,1.1+Math.random()*.6,.38,pc,0,2.2,true,key==='snow')}}}
+   // dust: hangs in the air behind the car and drifts slowly off (thick in the dry, none in the wet)
+   const D=F.dust;if(D&&!wet&&v>4){const rate=D.n*(v*.12+slide*v*.25+spin*8);dustAcc[k]+=rate*dt;
+    while(dustAcc[k]>=1){dustAcc[k]-=1;const c=D.col==='road'?roadCol():D.col,j=.9+Math.random()*.15;
+     emit(p.x-fx*.6+(Math.random()-.5)*.6,gy+.25,p.z-fz*.6+(Math.random()-.5)*.6,vxw*.15+(Math.random()-.5)*.8,.25+Math.random()*.5,vzw*.15+(Math.random()-.5)*.8,D.life*(.7+Math.random()*.6),D.size*.25,D.size*(.8+Math.random()*.5),D.alpha,[c[0]*j,c[1]*j,c[2]*j],-.05,.9,true,!!D.sparkle)}}
+  }
+  if(shake>0)camShake=Math.max(camShake||0,shake*(.6+Math.random()*.4));
+  setSound(side,v,dt)}
+ function setSound(side,v,dt=1/60){const a=audio();if(!a||!a.sides.length)return;const t=a.ctx.currentTime,mute=(typeof soundMuted!=='undefined'&&soundMuted)||!side||finished;
+  for(let k=0;k<2;k++){const S=a.sides[k],sd=side&&side[k],s=sd&&sd.s;
+   if(mute||!s){S.g.gain.setTargetAtTime(0,t,.08);S.ng.gain.setTargetAtTime(0,t,.08);continue}
+   const lv=Math.min(1.2,sd.lvl),h=sd.harsh;
+   S.src.playbackRate.setTargetAtTime(s.rate*(.8+.35*Math.min(1,v/35))*(1+.12*h),t,.06);
+   S.lp.frequency.setTargetAtTime(s.lp*(1+s.harsh*h*1.2),t,.06);S.sh.gain.setTargetAtTime(s.squelch?8:0,t,.1);
+   S.g.gain.setTargetAtTime(s.vol*lv*(1+s.harsh*h*.9)*.9,t,.05);
+   S.ng.gain.setTargetAtTime(s.squeak?(.012+.03*h)*Math.min(1,lv):0,t,.06);
+   if(s.thump&&v>3){a.thumpT[k]-=dt;if(a.thumpT[k]<=0){thump(Math.min(1,v/20),k?.6:-.6);a.thumpT[k]=.12+Math.random()*(.5-.3*Math.min(1,v/25))}}
+   if(k===0&&s.ping&&v>5){a.pingT-=dt;if(a.pingT<=0){ping(s.ping);a.pingT=.15+Math.random()*(2.4-1.8*Math.min(1,v/30))}}}}
+ requestAnimationFrame(tick);
 })();
 window.__rrTest={step:(n,dt)=>{for(let i=0;i<n;i++){update(dt);updateAudio(dt)}},state:()=>({cd:countdown,sp:speed,el:elapsed,pr:progress,N,fin:finished,x:pos.x,z:pos.z,yaw,i:nearestInfo(pos.x,pos.z).index,d:nearestInfo(pos.x,pos.z).distance}),C:()=>centers};
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();applyRetroPixels(true)});
