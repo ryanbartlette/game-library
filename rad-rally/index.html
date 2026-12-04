@@ -3962,7 +3962,7 @@ function updateMiniMap(){const __mk=6.83/(window.M_PER_INDEX||6.83);
  if(window.__shadowDot){const [sx,sy]=pt(window.__shadowDot);c.save();c.shadowBlur=5;c.shadowColor='#ffffff';c.fillStyle='#f4f4f4';c.strokeStyle='#1b1b1b';c.lineWidth=2;c.beginPath();c.arc(sx,sy,5.5,0,Math.PI*2);c.fill();c.stroke();c.restore()}
 }
 
-window.__BUILD='BUILD 7';
+window.__BUILD='BUILD 8';
 // AE86 Sprinter Trueno (panda two-tone) — procedural model.
 // Front is -Z, right is +X, ground at y=0 (tyre contact). Length 4.46, width ~1.82, height 1.41.
 // buildAE86(THREE, M) -> { root, wheels, popups, headLenses, tailLamps, setPopups(t), update(dt,speed,steer) }
@@ -16193,6 +16193,7 @@ requestAnimationFrame(frame);
  // ---------------------------------------------------------------- the verge: gravel from inside the road edge out to BAND, fading into the grass
  // (build 6) no hard line at the road edge: the verge starts on the road itself (drawn on top of it), and the shader fades it
  // in over a wavy, noisy boundary 1-2 m wide; the same at the grass side. Grass and weeds creep in from the outside.
+ const soft=(()=>{const d=new Uint8Array([200,200,200,255,215,215,215,255,235,235,235,255,255,255,255,255]),t=new THREE.DataTexture(d,4,1);t.minFilter=t.magFilter=THREE.NearestFilter;t.needsUpdate=true;return t})();   // (build 8) the ground strips: no dark toon step, which drew a dark line along the back of the ridges
  const ramp=(()=>{const d=new Uint8Array([78,78,78,255,78,78,78,255,205,205,205,255,255,255,255,255]),t=new THREE.DataTexture(d,4,1);t.minFilter=t.magFilter=THREE.NearestFilter;t.needsUpdate=true;return t})();   // the world's toon steps
  const RLU={uWx:{value:0},uTime:{value:0},uWorld:{value:null},uWB:{value:new THREE.Vector4(0,0,1,1)}};
  const GLN=`float rlH(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -16208,7 +16209,7 @@ requestAnimationFrame(frame);
     prev=row[0]}}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setAttribute('color',new THREE.Float32BufferAttribute(Cc,4));
   g.setAttribute('aD',new THREE.Float32BufferAttribute(D,1));g.setIndex(I);g.computeVertexNormals();
-  const mt=new THREE.MeshToonMaterial({map:vergeTex(SNOW),gradientMap:ramp,vertexColors:true,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,side:THREE.DoubleSide});
+  const mt=new THREE.MeshToonMaterial({map:vergeTex(SNOW),gradientMap:soft,vertexColors:true,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,side:THREE.DoubleSide});
   mt.userData.cel=true;
   mt.onBeforeCompile=sh=>{Object.assign(sh.uniforms,RLU);
    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute float aD;varying float vD;varying vec2 vWXZ;')
@@ -16225,6 +16226,14 @@ requestAnimationFrame(frame);
   diffuseColor.rgb*=.92+.16*fine;
   if(uWx>.5&&uWx<1.5)diffuseColor.rgb*=vec3(.62,.58,.54);}`)};
   mt.customProgramCacheKey=()=>'rally-verge';
+  // (build 8) the apron: an opaque, depth-writing strip from the road's own edge down to the ground beside it. The road sits
+  // a little above the ground, and that step was drawn as a thin dark outline all along both edges.
+  {const AP=[],AI=[],AU=[];for(const sg of [-1,1]){let prev=-1;for(let i=0;i<=N;i+=step){const p=centers[i],s2=side(i),w=wide(i),row=[];
+    for(const d of [4.55,4.85,5.6,6.6]){const x=p.x+s2.x*sg*(d+w),z=p.z+s2.z*sg*(d+w),yr=roadElevation(x,z)+.15,yg=HM(x,z)+.02;const y=d<=4.85?yr-.01:Math.min(yr-.01,Math.max(yg,yr-(d-4.85)*.9));AP.push(x,y,z);AU.push(x/2.6,z/2.6);row.push(AP.length/3-1)}
+    if(prev>=0)for(let k=0;k<3;k++){const a2=prev+k,b2=prev+k+1,c2=row[k],d2=row[k+1];if(sg>0)AI.push(a2,b2,c2,b2,d2,c2);else AI.push(a2,c2,b2,b2,c2,d2)}prev=row[0]}}
+   const ag=new THREE.BufferGeometry();ag.setAttribute('position',new THREE.Float32BufferAttribute(AP,3));ag.setAttribute('uv',new THREE.Float32BufferAttribute(AU,2));ag.setIndex(AI);ag.computeVertexNormals();
+   const am=new THREE.MeshToonMaterial({map:vergeTex(SNOW),gradientMap:soft,side:THREE.DoubleSide});am.userData.cel=true;
+   const ae=new THREE.Mesh(ag,am);ae.name='rallyApron';ae.userData.keep=true;ae.receiveShadow=true;root.add(ae)}
   const me=new THREE.Mesh(g,mt);me.name='rallyVerge';me.receiveShadow=true;me.renderOrder=1;me.userData.keep=true;me.userData.flatDecal=true;root.add(me)}
  // ---------------------------------------------------------------- the road look (build 6, item 6): a dirt road, not pavement
  // Visual only: the road's shape and the driving are untouched. A world map (2 m a pixel) carries where the road is shaded by
@@ -16314,7 +16323,7 @@ requestAnimationFrame(frame);
     if(prev>=0)for(let k=0;k<4;k++){const a=prev+k,b=prev+k+1,c=row[k],d=row[k+1];if(sg>0)I.push(a,b,c,b,d,c);else I.push(a,c,b,b,c,d)}
     prev=row[0]}}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setAttribute('color',new THREE.Float32BufferAttribute(Cc,4));g.setIndex(I);g.computeVertexNormals();
-  const mt=new THREE.MeshToonMaterial({map:vergeTex(SNOW),gradientMap:ramp,vertexColors:true,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3,side:THREE.DoubleSide});mt.userData.cel=true;
+  const mt=new THREE.MeshToonMaterial({map:vergeTex(SNOW),gradientMap:soft,vertexColors:true,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3,side:THREE.DoubleSide});mt.userData.cel=true;
   mt.onBeforeCompile=sh=>{Object.assign(sh.uniforms,RLU);
    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vWXZ;').replace('#include <uv_vertex>','#include <uv_vertex>\nvWXZ=(modelMatrix*vec4(position,1.)).xz;');
    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform float uWx;varying vec2 vWXZ;\n'+GLN).replace('#include <color_fragment>',`#include <color_fragment>
@@ -16339,9 +16348,9 @@ requestAnimationFrame(frame);
    if(SNOW)C.setRGB(.52+rnd()*.15,.44+rnd()*.1,.3);else{const k=rnd();C.setRGB(.28+k*.35,.42+k*.18,.14+k*.06)}ti.setColorAt(j,C)});
   const si=new THREE.InstancedMesh(sg2,sm,S.length);S.forEach((t,j)=>{E.set(rnd()*3,rnd()*3,rnd()*3);Q.setFromEuler(E);V.set(t[0],t[1]+t[3]*.3,t[2]);SC.set(t[3]*1.3,t[3]*.7,t[3]);M.compose(V,Q,SC);si.setMatrixAt(j,M);const v=.35+rnd()*.3;C.setRGB(v*1.05,v,v*.92);si.setColorAt(j,C)});
   for(const o of [ti,si]){o.userData.keep=true;o.frustumCulled=true;o.computeBoundingSphere();root.add(o)}ti.name='rallyTufts';si.name='rallyStones';R.tufts=T.length}
- function roadLook(root){try{worldMap()}catch(e){console.warn('rally world map',e)}roadShader();try{ridges(root)}catch(e){console.warn('rally ridges',e)}try{tufts(root)}catch(e){console.warn('rally tufts',e)}
+ function roadLook(root){try{worldMap()}catch(e){console.warn('rally world map',e)}roadShader();if(SNOW)try{ridges(root)}catch(e){console.warn('rally ridges',e)}   /* (build 8) gravel ridges drew a dark line along the road: snowbanks only */try{tufts(root)}catch(e){console.warn('rally tufts',e)}
   const wx=()=>{let w=0;try{w=(weatherMode===3||window.__tofuWeather==='rain')?1:0}catch(e){}return SNOW?2:w};
-  const t0=performance.now();const mats=['rallyVerge','rallyRidges'].map(n=>root.getObjectByName(n)).filter(Boolean).map(o=>o.material);
+  const t0=performance.now();const mats=['rallyVerge','rallyRidges','rallyApron'].map(n=>root.getObjectByName(n)).filter(Boolean).map(o=>o.material);
   (function f(){requestAnimationFrame(f);RLU.uWx.value=wx();RLU.uTime.value=(performance.now()-t0)/1000;
    try{const t=window.__roadTint;if(t)for(const m of mats)m.color.setRGB(t[0]*.92,t[1]*.92,t[2]*.92,THREE.LinearSRGBColorSpace)}catch(e){}})()}   // the verge and ridges take the road's light tint, so they're the same gravel
  // ---------------------------------------------------------------- the front row of trees (solid)
@@ -16555,15 +16564,16 @@ requestAnimationFrame(frame);
   mu0:1.1,loadSens:.12,relax:.25,
   split:.32,lsdF:12,lsdC:25,lsdR:40,
   kF:30000,kR:28000,cF:3300,cR:3000,arbF:7000,arbR:9500,travel:.17,
-  lock:38,lockSpd:70,steerRate:5,steerBack:7,
-  brake:950,bias:.62,hand:3400,assist:.45,Ie:.18,
+  lock:36,lockSpd:30,steerRate:5,steerBack:7,
+  brake:950,bias:.62,hand:3400,assist:.8,
+  arcade:1,transfer:1,brakeG:.95,handG:.3,aPeak:7,powerSlide:.22,handGrip:.35,gripF:1,gripR:1.3,launchG:1.1,lean:1,Ie:.18,
   power:1.15,drag:.42,
   gears:[3.083,2.062,1.545,1.151,.825],fd:4.444,rev:3.5,eff:.88,idle:950,red:7600,
   torque:[[0,150],[1000,185],[2000,265],[3000,345],[3500,363],[4000,360],[5000,348],[6000,330],[6500,310],[7000,282],[7600,245],[8000,200]]};
  const CARS={imp:{},
   evo3:{mass:1260,a:1.17,b:1.34,gears:[2.785,1.950,1.407,1.031,.761],fd:4.529,torque:[[0,140],[1000,170],[2000,240],[3000,309],[4000,305],[5000,300],[6000,296],[6250,290],[7000,262],[7600,230],[8000,190]]},
   evo4:{mass:1360,a:1.20,b:1.31,Iz:1420,gears:[2.785,1.950,1.407,1.031,.720],fd:4.529,torque:[[0,150],[1000,185],[2000,270],[3000,373],[4000,365],[5000,340],[6000,315],[6500,305],[7000,280],[7600,245],[8000,200]]}};
- const LS='radRallyTune7';   /* (build 7) new key: the arcade baseline replaces anything saved before */let saved={};try{saved=JSON.parse(localStorage.getItem(LS)||'{}')}catch(e){}
+ const LS='radRallyTune8';   /* (build 7) new key: the arcade baseline replaces anything saved before */let saved={};try{saved=JSON.parse(localStorage.getItem(LS)||'{}')}catch(e){}
  const SURF={};for(const k in SURF0)SURF[k]={...SURF0[k],...((saved.surf||{})[k]||{})};
  const TUNE={...CAR0,...(saved.car||{})};
  const carKey=()=>{try{return animeCars.player.name||'imp'}catch(e){return 'imp'}};
@@ -16598,7 +16608,7 @@ requestAnimationFrame(frame);
  const ground=(x,z)=>probe(x,z).y;
  // ---------------------------------------------------------------- state
  const S={init:false,w:0,vx:0,vy:0,Y:0,vY:0,th:0,vth:0,ph:0,vph:0,wh:[0,0,0,0],Fx:[0,0,0,0],Fy:[0,0,0,0],Fz:[0,0,0,0],c:[0,0,0,0],gy:[0,0,0,0],gyP:[0,0,0,0],gv:[0,0,0,0],surf:['gravel','gravel','gravel','gravel'],
-  slipA:[0,0,0,0],surfSpin:0,slipK:[0,0,0,0],ax:0,ay:0,delta:0,gear:1,rpm:950,shift:0,air:false,lastNeed:0,lx:0,lz:0,clutch:1,out:0,stuck:0,warn:0,flip:0};
+  slipA:[0,0,0,0],wt:0,FyF:0,FyR:0,gs:null,airT:0,land:0,surfSpin:0,slipK:[0,0,0,0],ax:0,ay:0,delta:0,gear:1,rpm:950,shift:0,air:false,lastNeed:0,lx:0,lz:0,clutch:1,out:0,stuck:0,warn:0,flip:0};
  const cs=()=>{const m=TUNE.mass,L=TUNE.a+TUNE.b;return [m*g*TUNE.b/L/2/TUNE.kF,m*g*TUNE.b/L/2/TUNE.kF,m*g*TUNE.a/L/2/TUNE.kR,m*g*TUNE.a/L/2/TUNE.kR]};   // static compression per corner
  // wheel layout: 0 front-left, 1 front-right, 2 rear-left, 3 rear-right (x forward, y right)
  const WX=()=>[TUNE.a,TUNE.a,-TUNE.b,-TUNE.b],WY=()=>[-TUNE.track/2,TUNE.track/2,-TUNE.track/2,TUNE.track/2];
@@ -16607,7 +16617,7 @@ requestAnimationFrame(frame);
   for(let k=0;k<4;k++){const p=probe(P[k].x,P[k].z);S.gy[k]=S.gyP[k]=p.y;S.gv[k]=0;S.surf[k]=p.s;S.wh[k]=S.vx/TUNE.R;S.Fx[k]=S.Fy[k]=0}
   const gm=(S.gy[0]+S.gy[1]+S.gy[2]+S.gy[3])/4;S.Y=gm-(c[0]+c[1]+c[2]+c[3])/4;
   // start level with the ground under the wheels (pitch / roll of the body relative to it: none)
-  S.init=true;S.lx=pos.x;S.lz=pos.z;S.out=0;S.stuck=0;S.warn=0;S.flip=0;S.gear=Math.max(1,gearNumber|0);S.rpm=engineRPM||TUNE.idle;S.air=false}
+  S.gs=null;S.wt=0;S.FyF=S.FyR=0;S.land=0;S.init=true;S.lx=pos.x;S.lz=pos.z;S.out=0;S.stuck=0;S.warn=0;S.flip=0;S.gear=Math.max(1,gearNumber|0);S.rpm=engineRPM||TUNE.idle;S.air=false}
  // ---------------------------------------------------------------- the engine
  function torqueAt(rpm){const T=TUNE.torque;if(rpm<=T[0][0])return T[0][1];for(let k=1;k<T.length;k++)if(rpm<=T[k][0]){const a=T[k-1],b=T[k],u=(rpm-a[0])/(b[0]-a[0]);return a[1]+(b[1]-a[1])*u}return T[T.length-1][1]}
  // ---------------------------------------------------------------- inputs
@@ -16623,6 +16633,86 @@ requestAnimationFrame(frame);
   smoothedGas+=(gT-smoothedGas)*Math.min(1,dt*(window.__padActive?40:22));smoothedBrake+=(bT-smoothedBrake)*Math.min(1,dt*(window.__padActive?40:22));
   return {gas:!!gas,brk:!!brk,hand,thr:smoothedGas,bk:smoothedBrake}}
  // ---------------------------------------------------------------- one step of the car
+ // ================================================================ ARCADE RALLY MODEL (build 8)
+ // Built after Ryan's first drives: the per-wheel spring model bounced on every bump and threw the car into the air. Arcade
+ // rally games fake the suspension and keep the tyres simple; so does this:
+ //  · the body follows the ground smoothly (no springs in the loop): it rides the road, leans and squats for show, flies
+ //    only off a real crest and lands softly, and can't be flipped
+ //  · two tyres (front and rear axle) with a smooth curve that never falls off a cliff, so a slide builds and fades
+ //    progressively. Grip comes from the surface under the wheels and the weight on each axle
+ //  · the pedals shape the slide: gas loosens the rear (power slide), the brake and a lift move weight forward (the nose
+ //    bites, the tail goes light), the handbrake drops the rear grip and its drive; countersteer and gas bring it back
+ //  · a slide assist (0 = none) helps you catch it
+ function asim(h,I){const T=TUNE,m=T.mass,L=T.a+T.b,v=S.vx,av=Math.abs(v);
+  const sfF=[SURF[S.surf[0]]||SURF.gravel,SURF[S.surf[1]]||SURF.gravel],sfR=[SURF[S.surf[2]]||SURF.gravel,SURF[S.surf[3]]||SURF.gravel];
+  const gripF=(sfF[0].grip+sfF[1].grip)/2,gripR=(sfR[0].grip+sfR[1].grip)/2,brakeK=(sfF[0].brake+sfF[1].brake+sfR[0].brake+sfR[1].brake)/4,rollK=(sfF[0].roll+sfF[1].roll+sfR[0].roll+sfR[1].roll)/4;
+  // ---- weight on each axle: static, plus a smoothed share moved by braking / accelerating
+  S.wt+=(clamp(-S.ax/g*T.cgH/L*T.transfer,-.2,.2)-S.wt)*Math.min(1,h*8);   // + = forward (braking)
+  const FzF=m*g*(T.b/L+S.wt),FzR=m*g*(T.a/L-S.wt);
+  // ---- engine and drive
+  const ratio=S.gear<0?-T.rev:T.gears[clamp(S.gear,1,T.gears.length)-1],throttleIn=S.gear<0?I.bk:I.thr;
+  let rpm=Math.abs(v/T.R*ratio*T.fd)*60/(2*Math.PI);const launch=T.idle+throttleIn*3600;if(Math.abs(S.gear)===1&&rpm<launch)rpm=launch;rpm=Math.max(T.idle,rpm);
+  let Fd=(rpm>T.red||S.shift>0)?0:torqueAt(rpm)*T.power*throttleIn*ratio*T.fd*T.eff/T.R;
+  if(throttleIn<.05&&S.gear>0)Fd=-(40+rpm*.035)*Math.sign(v);                    // engine braking
+  if(I.hand&&Fd>0)Fd*=T.split;                                                   // handbrake: the rears are off the drive
+  const trac=T.mu0*m*g*((gripF*FzF*T.split+gripR*FzR*(1-T.split))/(m*g))*1.05;   // what the tyres can put down
+  const spin=Math.abs(Fd)>trac?clamp((Math.abs(Fd)-trac)/trac,0,1):0;Fd=clamp(Fd,-trac,trac);
+  S.rpm+=(Math.min(T.red+150,rpm+spin*1500)-S.rpm)*Math.min(1,h*18);
+  // ---- brakes and the handbrake
+  const pedal=S.gear<0?I.thr:I.bk;let Fb=pedal*T.brakeG*g*m*brakeK*Math.min(1,(gripF+gripR)/1.4);if(I.hand)Fb+=T.handG*g*m*gripR;
+  if(av<.4)Fb=Math.min(Fb,av/.4*Fb);Fb*=-Math.sign(v||0);
+  // ---- steering and the two axles
+  const d=S.delta,vxs=Math.max(av,3),dir=v<-.5?-1:1;
+  const vF=S.vy-S.w*T.a,vR=S.vy+S.w*T.b;                           // sideways speed at each axle (+ = to the right)
+  const aF=Math.atan2(vF,vxs)+d*dir,aR=Math.atan2(vR,vxs);           // slip angles
+  const pk=T.aPeak*Math.PI/180;
+  // rear grip: gas loosens it (power slide), the handbrake drops it, a light tail (braking / lifting) loses some
+  let kR=1-T.powerSlide*Math.max(0,throttleIn-.25)/.75*clamp(av/10,0,1)*clamp(1.6-av/30,.35,1)-(I.hand?(1-T.handGrip)*clamp(22/Math.max(av,1),.45,1):0);   /* the handbrake bites less at high speed, so a flick at 100+ rotates you, not spins you */kR=clamp(kR,.15,1.1);
+  const muF=T.mu0*gripF*T.gripF,muR=T.mu0*gripR*T.gripR*kR;
+  const tyre=(a,mu,Fz)=>-mu*Fz*Math.tanh(a/pk)*(1-.12*clamp((Math.abs(a)-pk*2)/(pk*4),0,1));   // smooth, only a gentle drop past the peak
+  S.FyF+=(tyre(aF,muF,FzF)-S.FyF)*Math.min(1,h/.03);S.FyR+=(tyre(aR,muR,FzR)-S.FyR)*Math.min(1,h/.03);
+  // friction circle (rear): drive or brake force eats into the sideways grip
+  const useR=Math.min(.9,Math.abs(Fd*(1-T.split)+Fb*.4)/(muR*FzR+1));const FyR=S.FyR*Math.sqrt(1-useR*useR),FyF=S.FyF;
+  S.slipA[0]=S.slipA[1]=aF;S.slipA[2]=S.slipA[3]=aR;S.slipK[0]=S.slipK[1]=spin*T.split;S.slipK[2]=S.slipK[3]=spin+(I.hand&&av>2?.6:0);
+  S.Fz=[FzF/2,FzF/2,FzR/2,FzR/2];
+  // ---- forces on the body (car frame: x forward, y right; yaw + = left)
+  const vmag=Math.hypot(S.vx,S.vy);
+  let Fx=Fd+Fb+FyF*Math.sin(d)-T.drag*S.vx*vmag-rollK*m*g*Math.sign(S.vx)*Math.min(1,av*4);
+  let Fy=FyF*Math.cos(d)+FyR-T.drag*S.vy*vmag*2;
+  let Mz=-T.a*FyF*Math.cos(d)+T.b*FyR;
+  // the slope
+  if(!S.air){const slF=Math.atan2((S.gy[0]+S.gy[1])/2-(S.gy[2]+S.gy[3])/2,L);Fx-=m*g*Math.sin(slF)*.8}
+  // slide assist: past ~12 deg it eases the nose back toward the way you're going and damps the spin
+  if(T.assist>0&&S.vx>3){const beta=Math.atan2(S.vy,S.vx),ex=Math.sign(beta)*Math.max(0,Math.abs(beta)-.21);Mz+=-T.assist*T.Iz*(6*ex+(Math.sign(S.w)===Math.sign(beta)?1.4*S.w*Math.min(1,Math.abs(beta)/.35):0))}
+  if(!S.air){const ux=S.vx;S.vx+=(Fx/m-S.vy*S.w)*h;S.vy+=(Fy/m+ux*S.w)*h;S.w+=Mz/T.Iz*h}
+  else{S.vx-=T.drag*S.vx*vmag/m*h;S.w*=Math.exp(-h*1.5)}
+  if(av<.2&&Math.abs(S.vy)<.3&&throttleIn<.05){S.vx*=.85;S.vy*=.85;S.w*=.85}
+  S.ax=Fx/m;S.ay=Fy/m;
+  const fx=-Math.sin(yaw),fz=-Math.cos(yaw),rx=Math.cos(yaw),rz=-Math.sin(yaw);
+  pos.x+=(fx*S.vx+rx*S.vy)*h;pos.z+=(fz*S.vx+rz*S.vy)*h;yaw+=S.w*h;
+  if(S.shift>0)S.shift-=h;
+  for(let k=0;k<4;k++)S.wh[k]=S.vx/T.R*(k>1&&I.hand?0:1)}
+ // the ride (once a frame): the body follows the ground under the wheels, smoothly. It leaves the ground only when the road
+ // drops away faster than gravity can pull the car down (a crest), and lands softly. Lean, squat and dive are for show.
+ function ride(dt,I){const T=TUNE,gm=(S.gy[0]+S.gy[1]+S.gy[2]+S.gy[3])/4;
+  if(S.gs==null){S.gs=gm;S.gvel=0;S.Y=gm;S.vY=0}
+  // the ground the body rides on: the road under the wheels, smoothed (the small bumps go into the wheels, not the body)
+  const gsP=S.gs;S.gs+=(gm-S.gs)*Math.min(1,dt/.05);const gvel=clamp((S.gs-gsP)/Math.max(.004,dt),-30,30);
+  if(S.air){S.vY-=g*dt;S.Y+=S.vY*dt;S.airT+=dt;
+   if(S.Y<=S.gs){const hit=Math.max(0,gvel-S.vY);S.Y=S.gs;S.vY=gvel;S.air=false;S.land=Math.min(.1,hit*.016);
+    if(hit>3){camShake=Math.max(camShake||0,Math.min(.45,hit*.045));window.__rumbleHit&&__rumbleHit('land',Math.min(1,hit/10))}}}
+  else{// it flies only where the road falls away faster than gravity pulls (a real crest, at speed)
+   const acc=(gvel-S.vY)/Math.max(.004,dt);if(acc<-T.launchG*g&&Math.abs(S.vx)>14&&S.vY>gvel+1){S.air=true;S.airT=0;S.Y=S.gs+.002}else{S.Y=S.gs;S.vY=gvel}}
+  // the show: squat / dive / lean on a critically damped spring (no effect on the driving)
+  const tp=clamp(S.ax*T.lean*.012,-.05,.05),tr=clamp(-S.ay*T.lean*.012,-.06,.06);
+  const sp=(x,vv,t,w)=>{const a=w*w*(t-x)-2*w*vv;vv+=a*dt;return [x+vv*dt,vv]};
+  [S.th,S.vth]=sp(S.th,S.vth,S.air?0:tp,9);[S.ph,S.vph]=sp(S.ph,S.vph,S.air?0:tr,9);
+  S.land=Math.max(0,(S.land||0)-dt*.5);
+  // each wheel on its own bit of road: the bump under it the body didn't follow, and the twist across the car
+  const tw=((S.gy[0]-S.gy[1])-(S.gy[2]-S.gy[3]))/4,common=gm-S.Y,hv=S.air?0:-S.land;
+  const wheel=[0,1,2,3].map(k=>S.air?-.07:clamp(((k===0||k===3)?tw:-tw)+common-hv,-.07,.1));
+  S.pose={heave:(S.Y-gm)+hv,pitch:S.th,roll:S.ph,ground:gm,wheel};
+  return gm}
  function sim(h,I){const T=TUNE,m=T.mass,X=WX(),Yw=WY(),Lb=T.a+T.b,c0=cs();
   // gearbox: automatic (or manual, E / Q), reverse from a stop on the brake
   const ratio=S.gear<0?-T.rev:T.gears[clamp(S.gear,1,T.gears.length)-1];
@@ -16764,7 +16854,7 @@ requestAnimationFrame(frame);
   const P=wheelsWorld();for(let k=0;k<4;k++){const pr=probe(P[k].x,P[k].z);S.gv[k]+=(clamp((pr.y-S.gy[k])/Math.max(.004,dt),-2.5,2.5)-S.gv[k])*.5;S.gy[k]=pr.y;S.surf[k]=pr.s}
   // (sync from anything outside that moved the car: trees, tape, the reset)
   S.vx=speed;S.vy=sideVel;
-  let n=Math.min(40,Math.ceil(dt/SUB)),h=dt/n,info;for(let k=0;k<n;k++)info=sim(h,I);
+  let n,h,info;if(TUNE.arcade){n=Math.min(12,Math.ceil(dt*240));h=dt/n;for(let k=0;k<n;k++)asim(h,I)}else{n=Math.min(40,Math.ceil(dt/SUB));h=dt/n;for(let k=0;k<n;k++)info=sim(h,I)}
   speed=S.vx;sideVel=S.vy;rails();
   // for the rest of the game: the engine, the slide, the lean, the rumble
   engineRPM=S.rpm;shiftPause=Math.max(0,S.shift);
@@ -16775,8 +16865,8 @@ requestAnimationFrame(frame);
   window.__steerN=S.delta/Math.max(.01,TUNE.lock*Math.PI/180);window.__latA=S.ay;window.__rpWheelSpin=spin;
   const DS=window.__driftState;if(DS){DS.beta=driftAngle;DS.dir=0;DS.latch=false;DS.v=speed;DS.hand=I.hand;DS.gasv=I.thr}   /* (build 7) the exhaust pops read the gas from here: left at 0 it crackled all the time */
   // pos.y is the ground under the car (the camera and the rest follow it); the body rides above it
-  const gm=(S.gy[0]+S.gy[1]+S.gy[2]+S.gy[3])/4,c0=cs(),bodyH=S.Y+(c0[0]+c0[1]+c0[2]+c0[3])/4;
-  pos.y=Math.max(gm,bodyH);crestLoad=clamp((S.Fz[0]+S.Fz[1]+S.Fz[2]+S.Fz[3])/(TUNE.mass*g),.4,1.6);
+  const gm=TUNE.arcade?ride(dt,I):(S.gy[0]+S.gy[1]+S.gy[2]+S.gy[3])/4,c0=cs(),bodyH=TUNE.arcade?S.Y:S.Y+(c0[0]+c0[1]+c0[2]+c0[3])/4;
+  pos.y=TUNE.arcade?S.Y:Math.max(gm,bodyH);crestLoad=clamp((S.Fz[0]+S.Fz[1]+S.Fz[2]+S.Fz[3])/(TUNE.mass*g),.4,1.6);
   if(window.__RALLY&&__RALLY.step)__RALLY.step(dt);   // trees and tape (they move speed / sideVel)
   S.vx=speed;S.vy=sideVel;
   checks(dt,I);
@@ -16788,11 +16878,12 @@ requestAnimationFrame(frame);
   for(let k=0;k<3;k++)if(splitTimes[k]===null&&progress>=(stageFinishIndex)*(k+1)/3){splitTimes[k]=elapsed;document.getElementById('splitHud').textContent=k===2?'FINISH SPLIT · '+fmt(elapsed):'SPLIT '+(k+1)+' · '+fmt(elapsed)+'  |  NEXT '+(k+2)+'/3'}
   // the body's own motion, for the pose
   const c=cs();const gpit=Math.atan2((S.gy[0]+S.gy[1]-S.gy[2]-S.gy[3])/2,TUNE.a+TUNE.b),grol=Math.atan2((S.gy[0]+S.gy[2]-S.gy[1]-S.gy[3])/2,TUNE.track);
-  S.pose={heave:bodyH-gm,pitch:S.th-gpit,roll:-(S.ph-grol),ground:gm,wheel:[0,1,2,3].map(k=>Number.isFinite(S.c[k])?clamp(Math.max(S.c[k],-.06)-c[k],-.06-c[k],TUNE.travel):0)};   /* each wheel's travel in the body's own frame (+ = pushed up): on the ground it follows the road, in the air it hangs just past full droop and goes with the car */
+  if(!TUNE.arcade)S.pose={heave:bodyH-gm,pitch:S.th-gpit,roll:-(S.ph-grol),ground:gm,wheel:[0,1,2,3].map(k=>Number.isFinite(S.c[k])?clamp(Math.max(S.c[k],-.06)-c[k],-.06-c[k],TUNE.travel):0)};   /* each wheel's travel in the body's own frame (+ = pushed up): on the ground it follows the road, in the air it hangs just past full droop and goes with the car */
   updateFinishState();updatePlayerVehiclePose(dt);if(S.surf.some(k=>k==='tarmac'))updatePlayerDriftVisuals(dt,I.hand&&Math.abs(speed)>1.5,onRoad);updateDrivingHud(dt)}
  // ---------------------------------------------------------------- the tuning panel (item 7 / 9): ` or F8
  let panel=null;
- const ROWS=[['CAR',null],
+ const ROWS=[['ARCADE HANDLING',null],['arcade','Arcade model (1) / sim (0)',0,1,1],['gripF','Front grip ×',.5,1.6,.02],['gripR','Rear grip ×',.5,1.6,.02],['aPeak','Grip build-up (slip deg)',3,15,.5],['powerSlide','Gas loosens the rear',0,1,.02],['handGrip','Rear grip on handbrake',.05,1,.01],['handG','Handbrake slowing (g)',0,1,.02],['transfer','Weight transfer ×',0,2.5,.05],['brakeG','Brakes (g)',.3,1.5,.02],['launchG','Jump threshold (g)',.5,3,.05],['lean','Body lean ×',0,3,.05],
+  ['CAR',null],
   ['mass','Mass (kg)',900,1800,10],['Ie','Engine inertia',.02,.5,.01],['cgH','CG height (m)',.3,.8,.01],['Iz','Yaw inertia',1000,3200,50],['a','CG to front axle (m)',.9,1.6,.01],['b','CG to rear axle (m)',.9,1.6,.01],
   ['power','Power ×',.5,1.8,.05],['split','Front torque share',0,1,.01],['lsdC','Centre diff lock',0,300,5],['lsdF','Front LSD',0,300,5],['lsdR','Rear LSD',0,300,5],
   ['kF','Front spring (N/m)',10000,90000,1000],['kR','Rear spring (N/m)',10000,90000,1000],['cF','Front damper',800,9000,100],['cR','Rear damper',800,9000,100],
