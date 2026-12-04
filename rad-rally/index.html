@@ -3962,7 +3962,7 @@ function updateMiniMap(){const __mk=6.83/(window.M_PER_INDEX||6.83);
  if(window.__shadowDot){const [sx,sy]=pt(window.__shadowDot);c.save();c.shadowBlur=5;c.shadowColor='#ffffff';c.fillStyle='#f4f4f4';c.strokeStyle='#1b1b1b';c.lineWidth=2;c.beginPath();c.arc(sx,sy,5.5,0,Math.PI*2);c.fill();c.stroke();c.restore()}
 }
 
-window.__BUILD='BUILD 9';
+window.__BUILD='BUILD 10';
 // AE86 Sprinter Trueno (panda two-tone) — procedural model.
 // Front is -Z, right is +X, ground at y=0 (tyre contact). Length 4.46, width ~1.82, height 1.41.
 // buildAE86(THREE, M) -> { root, wheels, popups, headLenses, tailLamps, setPopups(t), update(dt,speed,steer) }
@@ -16567,19 +16567,19 @@ requestAnimationFrame(frame);
  // ---------------------------------------------------------------- the car (22B numbers; the Evos adjust below)
  const CAR0={
   mass:1270,cgH:.52,a:1.20,b:1.32,track:1.48,Iz:1350,Ip:1650,Ir:480,R:.31,Iw:1.2,
-  mu0:1.1,loadSens:.12,relax:.25,
+  mu0:1.32,loadSens:.12,relax:.25,
   split:.32,lsdF:12,lsdC:25,lsdR:40,
   kF:30000,kR:28000,cF:3300,cR:3000,arbF:7000,arbR:9500,travel:.17,
   lock:36,lockSpd:30,steerRate:5,steerBack:7,
   brake:950,bias:.62,hand:3400,assist:.8,
-  arcade:1,transfer:1,brakeG:.95,handG:.3,aPeak:7,powerSlide:.38,handGrip:.35,gripF:1,gripR:1.3,tracK:1.35,launchG:1.1,lean:1,Ie:.18,
+  arcade:1,transfer:1,brakeG:.95,handG:.3,aPeak:7,powerSlide:.3,handGrip:.35,gripF:1.12,gripR:1.35,tracK:1.15,turnK:4,turnCap:1.15,launchG:1.1,lean:1,Ie:.18,
   power:1.45,drag:.42,
   gears:[3.083,2.062,1.545,1.151,.825],fd:4.444,rev:3.5,eff:.88,idle:950,red:7600,
   torque:[[0,150],[1000,185],[2000,265],[3000,345],[3500,363],[4000,360],[5000,348],[6000,330],[6500,310],[7000,282],[7600,245],[8000,200]]};
  const CARS={imp:{},
   evo3:{mass:1260,a:1.17,b:1.34,gears:[2.785,1.950,1.407,1.031,.761],fd:4.529,torque:[[0,140],[1000,170],[2000,240],[3000,309],[4000,305],[5000,300],[6000,296],[6250,290],[7000,262],[7600,230],[8000,190]]},
   evo4:{mass:1360,a:1.20,b:1.31,Iz:1420,gears:[2.785,1.950,1.407,1.031,.720],fd:4.529,torque:[[0,150],[1000,185],[2000,270],[3000,373],[4000,365],[5000,340],[6000,315],[6500,305],[7000,280],[7600,245],[8000,200]]}};
- const LS='radRallyTune9';   /* (build 7) new key: the arcade baseline replaces anything saved before */let saved={};try{saved=JSON.parse(localStorage.getItem(LS)||'{}')}catch(e){}
+ const LS='radRallyTune10';   /* (build 7) new key: the arcade baseline replaces anything saved before */let saved={};try{saved=JSON.parse(localStorage.getItem(LS)||'{}')}catch(e){}
  const SURF={};for(const k in SURF0)SURF[k]={...SURF0[k],...((saved.surf||{})[k]||{})};
  const TUNE={...CAR0,...(saved.car||{})};
  const carKey=()=>{try{return animeCars.player.name||'imp'}catch(e){return 'imp'}};
@@ -16688,8 +16688,13 @@ requestAnimationFrame(frame);
   let Mz=-T.a*FyF*Math.cos(d)+T.b*FyR;
   // the slope
   if(!S.air){const slF=Math.atan2((S.gy[0]+S.gy[1])/2-(S.gy[2]+S.gy[3])/2,L);Fx-=m*g*Math.sin(slF)*.8}
-  // slide assist: past ~12 deg it eases the nose back toward the way you're going and damps the spin
-  if(T.assist>0&&S.vx>3){const beta=Math.atan2(S.vy,S.vx),ex=Math.sign(beta)*Math.max(0,Math.abs(beta)-.21);Mz+=-T.assist*T.Iz*(6*ex+(Math.sign(S.w)===Math.sign(beta)?1.4*S.w*Math.min(1,Math.abs(beta)/.35):0))}
+  // (build 10) turn-in help (the arcade part): the car is turned toward the yaw rate the steering asks for, up to a bit more
+  // than the tyres alone would give (so the tail steps out a little, rally style). It only ever helps the turn you asked
+  // for; it never adds rotation past it.
+  if(T.turnK>0&&av>1.5&&!S.air){const wT0=S.vx*Math.tan(d)/L,cap=T.mu0*((gripF+gripR)/2)*g*T.turnCap/Math.max(av,3),wT=clamp(wT0,-cap,cap);
+   if(wT!==0&&Math.sign(wT-S.w)===Math.sign(wT))Mz+=T.Iz*T.turnK*(wT-S.w)*clamp(av/4,0,1)*clamp(1-Math.abs(aR)/.3,0,1)}   /* only while the rear still grips: once it's out, you drive the slide */
+  // slide assist: past ~12 deg of body slip it eases the nose back and damps the spin
+  if(T.assist>0&&S.vx>3){const beta=Math.atan2(S.vy,S.vx),ex=Math.sign(beta)*Math.max(0,Math.abs(beta)-.21),k=T.assist*clamp((av-5)/7,0,1);Mz+=-k*T.Iz*(6*ex+(Math.sign(S.w)===Math.sign(beta)?1.4*S.w*Math.min(1,Math.abs(beta)/.35):0))}   /* fades out below ~40 km/h so it never fights a tight low-speed turn */
   if(!S.air){const ux=S.vx;S.vx+=(Fx/m-S.vy*S.w)*h;S.vy+=(Fy/m+ux*S.w)*h;S.w+=Mz/T.Iz*h}
   else{S.vx-=T.drag*S.vx*vmag/m*h;S.w*=Math.exp(-h*1.5)}
   if(av<.2&&Math.abs(S.vy)<.3&&throttleIn<.05){S.vx*=.85;S.vy*=.85;S.w*=.85}
@@ -16888,7 +16893,7 @@ requestAnimationFrame(frame);
   updateFinishState();updatePlayerVehiclePose(dt);if(S.surf.some(k=>k==='tarmac'))updatePlayerDriftVisuals(dt,I.hand&&Math.abs(speed)>1.5,onRoad);updateDrivingHud(dt)}
  // ---------------------------------------------------------------- the tuning panel (item 7 / 9): ` or F8
  let panel=null;
- const ROWS=[['ARCADE HANDLING',null],['arcade','Arcade model (1) / sim (0)',0,1,1],['gripF','Front grip ×',.5,1.6,.02],['gripR','Rear grip ×',.5,1.6,.02],['aPeak','Grip build-up (slip deg)',3,15,.5],['powerSlide','Gas loosens the rear',0,1,.02],['tracK','Traction (launch) ×',.8,2,.05],['handGrip','Rear grip on handbrake',.05,1,.01],['handG','Handbrake slowing (g)',0,1,.02],['transfer','Weight transfer ×',0,2.5,.05],['brakeG','Brakes (g)',.3,1.5,.02],['launchG','Jump threshold (g)',.5,3,.05],['lean','Body lean ×',0,3,.05],
+ const ROWS=[['ARCADE HANDLING',null],['arcade','Arcade model (1) / sim (0)',0,1,1],['gripF','Front grip ×',.5,1.6,.02],['gripR','Rear grip ×',.5,1.6,.02],['aPeak','Grip build-up (slip deg)',3,15,.5],['turnK','Turn-in help',0,10,.25],['turnCap','Turn-in help limit',.8,2,.05],['powerSlide','Gas loosens the rear',0,1,.02],['tracK','Traction (launch) ×',.8,2,.05],['handGrip','Rear grip on handbrake',.05,1,.01],['handG','Handbrake slowing (g)',0,1,.02],['transfer','Weight transfer ×',0,2.5,.05],['brakeG','Brakes (g)',.3,1.5,.02],['launchG','Jump threshold (g)',.5,3,.05],['lean','Body lean ×',0,3,.05],
   ['CAR',null],
   ['mass','Mass (kg)',900,1800,10],['Ie','Engine inertia',.02,.5,.01],['cgH','CG height (m)',.3,.8,.01],['Iz','Yaw inertia',1000,3200,50],['a','CG to front axle (m)',.9,1.6,.01],['b','CG to rear axle (m)',.9,1.6,.01],
   ['power','Power ×',.5,1.8,.05],['split','Front torque share',0,1,.01],['lsdC','Centre diff lock',0,300,5],['lsdF','Front LSD',0,300,5],['lsdR','Rear LSD',0,300,5],
