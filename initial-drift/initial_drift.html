@@ -4111,7 +4111,7 @@ function updateMiniMap(){const __mk=6.83/(window.M_PER_INDEX||6.83);
  if(window.__shadowDot){const [sx,sy]=pt(window.__shadowDot);c.save();c.shadowBlur=5;c.shadowColor='#ffffff';c.fillStyle='#f4f4f4';c.strokeStyle='#1b1b1b';c.lineWidth=2;c.beginPath();c.arc(sx,sy,5.5,0,Math.PI*2);c.fill();c.stroke();c.restore()}
 }
 
-window.__BUILD='BUILD 493';
+window.__BUILD='BUILD 494';
 // AE86 Sprinter Trueno (panda two-tone) — procedural model.
 // Front is -Z, right is +X, ground at y=0 (tyre contact). Length 4.46, width ~1.82, height 1.41.
 // buildAE86(THREE, M) -> { root, wheels, popups, headLenses, tailLamps, setPopups(t), update(dt,speed,steer) }
@@ -5945,7 +5945,7 @@ const k=c.key||c.name,L=(window.__carLab&&__carLab[k])||(window.__LAB&&__LAB[k])
      w.spin.rotation.x=r0}}}
   // sitting inside: a model's body is often one-sided (made to be seen from outside), so from the driver's seat the roof
   // and pillars vanished. The car you sit in draws both faces of every part while you're in the cockpit.
-  for(const c of cars){if(!c||!c.model||!c.model.root)continue;const ins=(c===player&&!!window.__inCockpit)||(!!window.__allCabins&&!!window.__garSeat&&c.group&&c.group.visible);
+  for(const c of cars){if(!c||!c.model||!c.model.root)continue;const ins=(c===player&&(!!window.__inCockpit||(typeof camMode==='number'&&camMode===4&&camInside(c))))||   /* (494) the dash cam sits inside the taller cars (the Evos): it looks through the windscreen too */(!!window.__allCabins&&!!window.__garSeat&&c.group&&c.group.visible);
    if(c.model.root.userData.inside!==ins){c.model.root.userData.inside=ins;c.model.root.traverse(o=>{if(!o.isMesh||!o.material||Array.isArray(o.material))return;
     {const gl=o.userData.role!=='mirrorglass'&&!o.material.userData.mirrorGlass&&(o.userData.role==='glass'||o.material===(c.set&&c.set.glass)||!!(o.material.uniforms&&o.material.uniforms.uGlass&&o.material.uniforms.uGlass.value>0&&o.material!==c.pandaMat));if(gl){if(ins){o.userData.glassVis0=o.visible;o.visible=false}else if(o.userData.glassVis0!=null){o.visible=o.userData.glassVis0;o.userData.glassVis0=null}return}}   /* from the driver's seat you look through the windows, not at them */
     if(ins){if(o.material.side===THREE.FrontSide&&!o.material.transparent&&o.material!==(c.set&&c.set.glass)&&o.userData.role!=='glass'&&!o.userData.isCover){o.userData.side0=o.material;const m=o.userData.ds||(o.userData.ds=o.material.clone());if(o.material.uniforms)m.uniforms=o.material.uniforms;m.side=THREE.DoubleSide;o.material=m   /* the copy shares the live uniforms (light, colours, glow), or it froze dark */}}else if(o.userData.side0&&o.material===o.userData.ds){o.material=o.userData.side0}})}}
