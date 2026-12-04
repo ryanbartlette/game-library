@@ -434,6 +434,10 @@ const __FR=true;window.__FR=__FR;   // this course is the game's only course now
 // (build 409) OTHER PASSES: ?pass=usui (or myogi / akagi) builds that pass's road instead of Akina (traced from its course
 // map); everything else in the game works off whichever road is loaded. Hand edits are kept per pass.
 const __PASS=(()=>{const p=new URLSearchParams(location.search).get('pass');return /^(usui|myogi|akagi|irohazaka|akinanew|shomaru)$/.test(p||'')?p:'akinanew'})();   /* (Rad Rally) no classic Akina: no pass means Haruna */window.__PASS=__PASS;
+/* (Rad Rally build 5) RALLY STAGES · which passes are rally stages, and their layout across the road (metres from the centre
+   line, on top of any hairpin widening): BAND the outer edge of the drivable gravel verge, ROW the front row of solid trees,
+   OUT past this you're off the stage and the car is put back on the road. The RALLY STAGE module near the end does the rest. */
+window.__RALLY=__PASS==='usui'?{pass:'usui',surface:'gravel',BAND:8.4,ROW:9.7,OUT:12.4}:null;
 // ============================================================================
 // (build 413) COURSE THEMES · each pass looks the way the anime and the real road describe it, in its own season.
 // Read while the world is built (ground colours, trees, shrubs, grass, rocks, retaining walls), so it costs nothing
@@ -528,6 +532,9 @@ window.__EDS=(()=>{const blank=()=>({scn:{erase:[],place:[]},sign:{erase:[],plac
    const c=H.m.get(Math.floor(x/40)+','+Math.floor(z/40));return !!(c&&near(c,[kind],x,z,t))},
   save(batch){try{localStorage.setItem('rrSceneEdits',JSON.stringify(Object.assign({batch},mine)))}catch(e){}},
   clear(){try{localStorage.removeItem('rrSceneEdits')}catch(e){}}}})();
+// (Rad Rally build 5) a rally stage's gravel verge is kept clear: no bushes, grass tufts or stones grow on it
+if(window.__RALLY&&window.__EDS){const o=__EDS.erased.bind(__EDS);__EDS.erased=function(g,kind,x,z,t){if(o(g,kind,x,z,t))return true;if(g!=='scn'||!/^(shrub|grass|stone)$/.test(kind))return false;
+ try{const G=window.akinaGround,n=G&&G.near&&G.near(x,z,16);return !!n&&n.d<__RALLY.BAND+(kind==='shrub'?1.6:.6)}catch(e){return false}}}
 
 const AKINA_PTS=FR_COURSE.pts;
 const AKINA_CP=__FR?FR_COURSE.CP:[383, 696, 883];   // the section ends (1: five hairpins · 2: sweepers · 3: zigzags · 4: lakeside), counted from the bottom
@@ -3096,7 +3103,7 @@ function updateStageWeather(dt){
  wetReflections.visible=false; // No artificial road reflection decals
  // Storm asphalt is darker and glossier; other stages retain dry-road texture.
  const stormRoad=stageWeather===3;
- asphalt.roughness=stormRoad?.86:.94;asphalt.metalness=0;(window.__roadTint&&!stormRoad?asphalt.color.setRGB(...window.__roadTint,THREE.LinearSRGBColorSpace):asphalt.color.setHex(stormRoad?0x303844:0x343943));
+ asphalt.roughness=stormRoad?.86:.94;asphalt.metalness=0;(window.__roadTint&&!stormRoad?asphalt.color.setRGB(...window.__roadTint,THREE.LinearSRGBColorSpace):asphalt.color.setHex(stormRoad?(window.__roadStorm||0x303844):0x343943));
  asphalt.envMap=null;
  asphalt.envMapIntensity=0;
  asphalt.needsUpdate=stormRoad!==Boolean(asphalt.userData.lastStorm);
@@ -3526,7 +3533,7 @@ roadRumble=Math.min(1.4,velocity/38+Math.abs(sideVel)/13);const forward=new THRE
   if(true){
    const rail=nearestInfo(pos.x,pos.z),p=centers[rail.index],t=tangents[rail.index];
    const sx=-t.z,sz=t.x,offset=(pos.x-p.x)*sx+(pos.z-p.z)*sz;
-   const safeHalfWidth=4.48+(window.__wideAt?__wideAt(rail.index):0);
+   const __R=window.__RALLY,safeHalfWidth=((__R&&!(__R.railAt&&__R.railAt(rail.index,Math.sign(offset)||1)))?__R.OUT+30:4.48)+(window.__wideAt?__wideAt(rail.index):0);   /* (Rad Rally) a rally stage has rails only at the drops: elsewhere the verge, the trees and the reset (RALLY STAGE) */
    if(!window.__lotOn&&Math.abs(offset)>safeHalfWidth){
     const sign=Math.sign(offset),over=Math.abs(offset)-safeHalfWidth;
     pos.x-=sx*sign*over;
@@ -3547,6 +3554,7 @@ roadRumble=Math.min(1.4,velocity/38+Math.abs(sideVel)/13);const forward=new THRE
    }
   }
  if(window.__lotOn&&window.__lotCollide)__lotCollide(dt);
+ if(window.__RALLY&&__RALLY.step)__RALLY.step(dt);
  updateRailSparks(dt);updateBumpFlash(dt);
 
  // The forest has soft shoulders, no cliff-edge falls or invisible rock walls.
@@ -3953,7 +3961,7 @@ function updateMiniMap(){const __mk=6.83/(window.M_PER_INDEX||6.83);
  if(window.__shadowDot){const [sx,sy]=pt(window.__shadowDot);c.save();c.shadowBlur=5;c.shadowColor='#ffffff';c.fillStyle='#f4f4f4';c.strokeStyle='#1b1b1b';c.lineWidth=2;c.beginPath();c.arc(sx,sy,5.5,0,Math.PI*2);c.fill();c.stroke();c.restore()}
 }
 
-window.__BUILD='BUILD 4';
+window.__BUILD='BUILD 5';
 // AE86 Sprinter Trueno (panda two-tone) — procedural model.
 // Front is -Z, right is +X, ground at y=0 (tyre contact). Length 4.46, width ~1.82, height 1.41.
 // buildAE86(THREE, M) -> { root, wheels, popups, headLenses, tailLamps, setPopups(t), update(dt,speed,steer) }
@@ -7844,8 +7852,9 @@ const animeCrowd=window.animeCrowd=(()=>{
   for(let i=45;i<N-30;i++){const a=T[i-S],b=T[i+S];score.push([Math.abs(a.x*b.z-a.z*b.x),i])}
   score.sort((x,y)=>y[0]-x[0]);
   // stand where the ground is level with the road or a little above it (not down behind the rail)
-  const ok=(i,sg)=>{let lo=1e9;for(const d of [-2,0,2]){const j=Math.max(0,Math.min(N,i+d));lo=Math.min(lo,roadsideGroundY(j,sg,8.6)-tougeCenters[j].y)}return lo>-.45&&lo<3};
-  for(const [s,i] of score){if(out.length>=10)break;if(s<.08)break;if(used.some(u=>Math.abs(u-i)<80))continue;
+  const RC=window.__RALLY&&__RALLY.crowd||{},DS=RC.dist||8.6,W0=i=>RC.dist&&window.__wideAt?__wideAt(i):0;   /* (Rad Rally) a rally stage: more corners, the crowd further back behind tape */
+  const ok=(i,sg)=>{let lo=1e9;for(const d of [-2,0,2]){const j=Math.max(0,Math.min(N,i+d));lo=Math.min(lo,roadsideGroundY(j,sg,DS+W0(j))-tougeCenters[j].y)}return lo>-.45&&lo<3};
+  for(const [s,i] of score){if(out.length>=(RC.n||10))break;if(s<.08)break;if(used.some(u=>Math.abs(u-i)<(RC.gap||80)))continue;
    const a=T[i-S],b=T[i+S],sd=new THREE.Vector3(-T[i].z,0,T[i].x);const inside=Math.sign((b.x-a.x)*sd.x+(b.z-a.z)*sd.z)||1;
    const side=ok(i,-inside)?-inside:ok(i,inside)?inside:0;   /* (build 413) outside the rail on the hairpins, watching you come at them */if(!side)continue;used.push(i);out.push({i,inside:side})}
   return out.sort((x,y)=>x.i-y.i)}
@@ -7855,7 +7864,9 @@ const animeCrowd=window.animeCrowd=(()=>{
    spots.push({kind,along:from+(to-from)*(k+.5+(rnd()-.5)*.35)/perSide,sign,dist:(row?9.3:7.95)+rnd()*.5,group:kind+sign})}};
   crowd('start',-2,12,7);
   crowd('finish',-12,4,7);
-  corners().forEach((c,g)=>{const n=4+(rnd()<.45?1:0);for(let k=0;k<n;k++)spots.push({kind:'course',at:c.i,along:-2.6+k*1.75+rnd()*.35,sign:c.inside,dist:7.9+(k%2)*1.0+rnd()*.35,group:'c'+g})});
+  const RC=window.__RALLY&&__RALLY.crowd;if(RC)for(const p of spots)p.dist+=RC.push||0;
+  const CS=RC&&RC.corners?RC.corners():corners();
+  CS.forEach((c,g)=>{const n=RC?RC.per[0]+((rnd()*(RC.per[1]-RC.per[0]+1))|0):4+(rnd()<.45?1:0);for(let k=0;k<n;k++)spots.push({kind:'course',at:c.i,along:-(n-1)*.9+k*1.75+rnd()*.35,sign:c.inside,dist:(RC?RC.dist:7.9)+(k%2)*1.0+rnd()*.35,group:'c'+g})});
   return spots}
  // pick characters so that nobody stands next to the same character
  function cast(spots){const count=new Array(models.length).fill(0);const placed=[];
@@ -7915,7 +7926,7 @@ const animeCrowd=window.animeCrowd=(()=>{
   // pose everyone straight away, so nobody is ever left standing in the model's T-pose (during the countdown, cutscenes, replays...)
   for(const f of fans){f.rig.pose(f.style,f.phase);f.obj.position.y=f.baseY}}
  let lastT=0;
- function update(time){if(!ready)return;root.visible=typeof canyonEvent!=='undefined'&&canyonEvent==='race'&&!window.__storyPrologue;if(!root.visible)return;   // crowds only come out for the rival races
+ function update(time){if(!ready)return;root.visible=!!window.__RALLY||typeof canyonEvent!=='undefined'&&canyonEvent==='race'&&!window.__storyPrologue;   /* (Rad Rally) a rally stage always has its crowd */if(!root.visible)return;   // crowds only come out for the rival races
   const cam=typeof camera!=='undefined'?camera:null;
   for(const f of fans){if(f.off){f.obj.visible=false;continue}const d=cam?cam.position.distanceToSquared(f.obj.position):0;const show=d<230*230;f.obj.visible=show;if(!show)continue;
    // distant fans animate at a lower rate
@@ -7937,7 +7948,7 @@ const animeCrowd=window.animeCrowd=(()=>{
     sm.geometry.computeBoundingSphere();sm.geometry.boundingSphere.radius*=1.6;   // room for raised arms and jumps
     models.push({scene:g.scene,k:K*real/h,mat,file:FILES[gi].split('/').pop()})}
    if(models.length<2){console.warn('crowd models missing, keeping the old spectators');return}
-   build();hideOld();ready=true;
+   {const go=()=>{if(window.__RALLY&&!__RALLY.ready)return setTimeout(go,300);build();hideOld();ready=true};go()}   /* (Rad Rally) a rally stage's corners are known once its course is in */
    // people hanging around the car park by the lake: little groups chatting by the cars, a couple
    // wandering towards the water. They stay out whatever the event (it's a busy summit).
    const lotRoot=new THREE.Group();lotRoot.name='crowdLot';tougeWorld.add(lotRoot);const lotFans=[];
@@ -9435,10 +9446,11 @@ const akinaScenery=window.akinaScenery=(()=>{
  // every second so anything that loads later goes too
  if(window.__FR){const OFF=31;const hide=o=>{if(o.layers.mask!==(1<<OFF))o.layers.set(OFF)};
   const sweep=()=>{try{
-   tougeWorld.traverse(o=>{if(o.userData.keep||o.parent&&o.parent.name==='frRails')return;if(o.isInstancedMesh||o.isPoints||o.isSprite||o.name==='animeTrees'||o.name==='animeCrowd')return hide(o);
+   const RC=window.__RALLY;   /* (Rad Rally) a rally stage keeps its spectators */
+   tougeWorld.traverse(o=>{if(o.userData.keep||o.parent&&o.parent.name==='frRails'||RC&&o.name==='animeCrowd')return;if(RC){let p=o.parent;while(p&&p.name!=='animeCrowd'&&p.name!=='rallyStage')p=p.parent;if(p)return}if(o.isInstancedMesh||o.isPoints||o.isSprite||o.name==='animeTrees'||o.name==='animeCrowd')return hide(o);
     if(o.isMesh&&o.material&&o.material.color&&o.material.color.getHex()===0x273542)hide(o)});
    /* the backdrop (sun, moon, city, distant mountains) stays: fr_sky.js turns it to suit the course */
-   for(const n of ['animeTrees','animeCrowd'])scene.traverse(o=>{if(o.name===n)o.traverse(hide)})}catch(e){}};
+   for(const n of (RC?['animeTrees']:['animeTrees','animeCrowd']))scene.traverse(o=>{if(o.name===n)o.traverse(hide)})}catch(e){}};
   sweep();(window.__every=window.__every||((fn,fast,slow,forMs)=>{const t0=performance.now();let h=setInterval(()=>{fn();if(performance.now()-t0>forMs){clearInterval(h);h=setInterval(fn,slow)}},fast)}))(sweep,1000,12000,45000);return null}   // (every second while the course loads in, then every 12 s: it walks the whole world, a hitch each time)
  if(!window.AKINA||!window.akinaGround)return null;
  const G=akinaGround,H=(x,z)=>G.HM?G.HM(x,z):G.H(x,z),root=new THREE.Group();root.name="akinaScenery";tougeWorld.add(root);
@@ -9824,7 +9836,7 @@ const __slideNow=()=>{try{return Math.abs((window.__driftState&&__driftState.bet
    const src=o.material;parts.push({g,mat:(window.__seeThrough||(x=>x))(new THREE.MeshLambertMaterial({color:src.color?src.color.clone():0xffffff,map:src.map||null,side:THREE.DoubleSide}))})});
   const M=new THREE.Matrix4();
   for(const sg of [-1,1]){const E=edge(sg),tot=E.s[E.s.length-1];
-   for(let d0=0;d0<tot;d0+=PITCH*PER){const segs=[];for(let d=d0;d<Math.min(tot,d0+PITCH*PER);d+=PITCH){const A=at(E,d),B=at(E,Math.min(tot,d+PITCH));if(Math.hypot(B.x-A.x,B.z-A.z)<.5)continue;if(window.__inTown&&(__inTown(A.x,A.z)||__inTown(B.x,B.z)))continue;if(window.__lot&&(__lot.d(A.x,A.z)<1.8||__lot.d(B.x,B.z)<1.8))continue;   /* (434) open frontage of Akina's summit lot */segs.push([A,B])}
+   for(let d0=0;d0<tot;d0+=PITCH*PER){const segs=[];for(let d=d0;d<Math.min(tot,d0+PITCH*PER);d+=PITCH){const A=at(E,d),B=at(E,Math.min(tot,d+PITCH));if(Math.hypot(B.x-A.x,B.z-A.z)<.5)continue;if(window.__inTown&&(__inTown(A.x,A.z)||__inTown(B.x,B.z)))continue;if(window.__RALLY&&__RALLY.railXZ&&!(__RALLY.railXZ(A.x,A.z)||__RALLY.railXZ(B.x,B.z)))continue;   /* (Rad Rally) only at the drops */if(window.__lot&&(__lot.d(A.x,A.z)<1.8||__lot.d(B.x,B.z)<1.8))continue;   /* (434) open frontage of Akina's summit lot */segs.push([A,B])}
     if(!segs.length)continue;const near=[];
     for(const p of parts){const im=new THREE.InstancedMesh(p.g,p.mat,segs.length);
      segs.forEach(([A,B],i)=>{const rx=(A.rx+B.rx)/2,rz=(A.rz+B.rz)/2,rl=Math.hypot(rx,rz)||1;
@@ -12661,7 +12673,7 @@ html body #courseMenu #driftModeChoices button .mSub{font-size:clamp(10px,.85vw,
    tc.setRGB(1,1,1);if(day){tc.lerp(TW,dw);tc.lerp(TC,dk)}
    // the road: its cool tint is there to cancel the red sunset light; once the sun is up it goes back to near-neutral
    // dark asphalt (black-grey, not blue)
-   try{const T=window.__roadTint;if(T&&typeof asphalt!=='undefined'){const D=[.56,.56,.56],k=day?Math.min(1,dk*1.6+dw*.35):0;asphalt.color.setRGB(T[0]+(D[0]-T[0])*k,T[1]+(D[1]-T[1])*k,T[2]+(D[2]-T[2])*k,THREE.LinearSRGBColorSpace)}}catch(e){}
+   try{const T=window.__roadTint;if(T&&typeof asphalt!=='undefined'){const D=window.__roadDay||[.56,.56,.56],k=day?Math.min(1,dk*1.6+dw*.35):0;asphalt.color.setRGB(T[0]+(D[0]-T[0])*k,T[1]+(D[1]-T[1])*k,T[2]+(D[2]-T[2])*k,THREE.LinearSRGBColorSpace)}}catch(e){}
    const L=window.frLand&&frLand.leafMats;if(L)for(const m of L)if(m&&m.color)m.color.copy(tc);
    if(!GM.length&&typeof tougeWorld!=='undefined')tougeWorld.traverse(o=>{if(o.name==='akinaGround')GM.push(o)});for(const o of GM){if(!o.material||!o.material.color)continue;const m=o.material,u=m.userData;
     if(!u.toneBase)u.toneBase=m.color.clone();gc.copy(u.toneBase);if(dw>0)gc.multiply(tc.setRGB(1-.07*dw,1+.12*dw,1-.03*dw));m.color.copy(gc)}}catch(e){}}
@@ -12696,7 +12708,7 @@ html body #courseMenu #driftModeChoices button .mSub{font-size:clamp(10px,.85vw,
      const s=(1+.05*Math.sin(k*1.7))*(w+(1-w)*d);for(let q=0;q<3;q++){const v=[c.getX(k),c.getY(k),c.getZ(k)][q],t=T[q]/Math.max(.02,[b.r,b.g,b.b][q]);const nv=v+(t-v)*s;q===0?c.setX(k,nv):q===1?c.setY(k,nv):c.setZ(k,nv)}}
     c.needsUpdate=true}
    // the road stays dark asphalt, a little cold and grey
-   try{const T=window.__roadTint;if(T&&typeof asphalt!=='undefined')asphalt.color.setRGB(.58,.55,.52,THREE.LinearSRGBColorSpace)}catch(e){}
+   try{const T=window.__roadTint;if(T&&typeof asphalt!=='undefined')asphalt.color.setRGB(...(window.__roadSnow||[.58,.55,.52]),THREE.LinearSRGBColorSpace)}catch(e){}
    // falling snow: round soft white flakes all around the camera, drifting with the wind
    if(!flakes&&typeof scene!=='undefined'){const NF=1400,a=new Float32Array(NF*3),ph=new Float32Array(NF);for(let i=0;i<NF;i++){a[i*3]=Math.random()*70;a[i*3+1]=Math.random()*24;a[i*3+2]=Math.random()*70;ph[i]=Math.random()*100}
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(a,3));g.setAttribute('phase',new THREE.BufferAttribute(ph,1));
@@ -14790,10 +14802,10 @@ const animeLocations=window.animeLocations=(()=>{
  function signTex(draw,w,h,mir){const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');if(mir){x.translate(w,0);x.scale(-1,1)}draw(x,w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t}
  function board(tex,w,h,post){const g=new THREE.Group();const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide}));m.position.y=post+h/2;g.add(m);
   const p=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,post+h*.5,6),new THREE.MeshLambertMaterial({color:0x8a8f96}));p.position.y=(post+h*.5)/2;g.add(p);return g}
- function build(L,mir){const G=new THREE.Group();G.name='locProps';const half=5.2;
+ function build(L,mir){const G=new THREE.Group();G.name='locProps';const half=5.2,RS=window.__RALLY;   /* (Rad Rally) on a rally stage the signs stand at the outer edge of the verge */
   // (build 414) signs stand just outside the rail (the road is wider in the corners), and only where the ground there is
   // level with the road (never down a drop or buried in a bank)
-  const edge=i=>half+(window.__wideAt?__wideAt(i):0),fits=(x,z,y)=>{const g=groundAt(x,z,y);return g>y-.5&&g<y+1.4?g:null};   // never sunk low behind the rail
+  const edge=i=>(RS?RS.BAND-1.1:half)+(window.__wideAt?__wideAt(i):0),fits=(x,z,y)=>{const g=groundAt(x,z,y);return g>y-.5&&g<y+1.4?g:null};   // never sunk low behind the rail
   // the route sign at the start: blue, white kanji, English underneath
   {const C=tougeCenters,T=tougeTangents,i=Math.min(C.length-1,Math.round(18/(window.M_PER_INDEX||1))),c=C[i],t=T[i],s={x:-t.z,z:t.x};
    const tex=signTex((x,w,h)=>{x.fillStyle='#1d4fa8';x.fillRect(0,0,w,h);x.strokeStyle='#fff';x.lineWidth=10;x.strokeRect(12,12,w-24,h-24);x.fillStyle='#fff';x.textAlign='center';
@@ -14816,7 +14828,7 @@ const animeLocations=window.animeLocations=(()=>{
     const bd=board(tex,1.5,.85,1.5);let x=c.x+s.x*out*(edge(i)+1.5),z=c.z+s.z*out*(edge(i)+1.5),gy=fits(x,z,c.y);if(gy==null){x=c.x-s.x*out*(edge(i)+1.5);z=c.z-s.z*out*(edge(i)+1.5);gy=fits(x,z,c.y)}if(gy==null)continue;bd.position.set(x,gy,z);bd.rotation.y=Math.atan2(-t.x,-t.z);G.add(bd)}}
   // a cedar forest: tall narrow dark cones in rows behind the verges
   if(L.cedar){const cone=new THREE.ConeGeometry(1.5,11,7);cone.translate(0,7.5,0);const trunk=new THREE.CylinderGeometry(.22,.3,2.2,6);trunk.translate(0,1.1,0);
-   const P=[];along(7,(i,c,t,s)=>{for(const sd of [-1,1])for(let r=0;r<2;r++){const d=half+7+r*6+Math.random()*4,x=c.x+s.x*sd*d+t.x*(Math.random()-.5)*5,z=c.z+s.z*sd*d+t.z*(Math.random()-.5)*5;P.push([x,groundAt(x,z,c.y)-.3,z,(.8+Math.random()*.5)*(r?1.8:1.45)])   /* (build 422) towering cedars, the front row a little lower so they never clip the camera */}});
+   const P=[];along(7,(i,c,t,s)=>{for(const sd of [-1,1])for(let r=0;r<2;r++){const d=(RS?RS.OUT+.8+(window.__wideAt?__wideAt(i):0):half+7)+r*6+Math.random()*4,x=c.x+s.x*sd*d+t.x*(Math.random()-.5)*5,z=c.z+s.z*sd*d+t.z*(Math.random()-.5)*5;P.push([x,groundAt(x,z,c.y)-.3,z,(.8+Math.random()*.5)*(r?1.8:1.45)])   /* (build 422) towering cedars, the front row a little lower so they never clip the camera */}});
    const im=new THREE.InstancedMesh(cone,(window.__seeThrough||(x=>x))(new THREE.MeshLambertMaterial({color:0x1f4a2c})),P.length),it=new THREE.InstancedMesh(trunk,new THREE.MeshLambertMaterial({color:0x4b3426}),P.length),M=new THREE.Matrix4(),Q=new THREE.Quaternion(),S=new THREE.Vector3(),V=new THREE.Vector3();
    P.forEach(([x,y,z,k],j)=>{S.set(k,k*(.9+Math.random()*.3),k);V.set(x,y,z);M.compose(V,Q,S);im.setMatrixAt(j,M);it.setMatrixAt(j,M)});im.castShadow=false;G.add(im,it)}
   // the old brick railway viaduct, off in the trees
@@ -15302,7 +15314,7 @@ const animeLocations=window.animeLocations=(()=>{
  function build(){const C=TC().map(p=>({x:p.x,y:p.y,z:p.z})),N=C.length-1;if(N<50)return;
   if(root){root.parent&&root.parent.remove(root);root.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material&&o.material!==postM)o.material.dispose()})}
   root=new THREE.Group();root.name='usuiDress';root.userData.keep=true;tougeWorld.add(root);
-  const G=akinaGround,H=(x,z)=>G.HM?G.HM(x,z):G.H(x,z),m=window.M_PER_INDEX||1.6,spot=r=>{const at=Math.max(1,Math.min(N-1,r.a+Math.round(3/m))),a=C[at-1],b=C[at+1],fx=b.x-a.x,fz=b.z-a.z,fl=Math.hypot(fx,fz)||1,w=6.1+(window.__wideAt?(__wideAt(at)||0):0);return {at,f:{x:fx/fl,z:fz/fl},x:C[at].x+fz/fl*w,z:C[at].z-fx/fl*w}},list=curves(C).filter(r=>{const s=spot(r);return !(window.__inTown&&__inTown(s.x,s.z))}),tot=list.length;   /* (numbered after dropping any in the town, so there are no gaps) */
+  const G=akinaGround,H=(x,z)=>G.HM?G.HM(x,z):G.H(x,z),m=window.M_PER_INDEX||1.6,spot=r=>{const at=Math.max(1,Math.min(N-1,r.a+Math.round(3/m))),a=C[at-1],b=C[at+1],fx=b.x-a.x,fz=b.z-a.z,fl=Math.hypot(fx,fz)||1,w=(window.__RALLY?__RALLY.BAND+.3:6.1)+(window.__wideAt?(__wideAt(at)||0):0);return {at,f:{x:fx/fl,z:fz/fl},x:C[at].x+fz/fl*w,z:C[at].z-fx/fl*w}},list=curves(C).filter(r=>{const s=spot(r);return !(window.__inTown&&__inTown(s.x,s.z))}),tot=list.length;   /* (numbered after dropping any in the town, so there are no gaps) */
   const postG=new THREE.CylinderGeometry(.04,.04,1.9,6),boardG=new THREE.PlaneGeometry(.8,.7),backM=new THREE.MeshLambertMaterial({color:0x8b8d8a});
   window.__usuiSigns=[];list.forEach((r,n)=>{const {at,f,x,z}=spot(r);   /* the left of the road (left of f is (f.z,-f.x)), just behind the rail */
    const gy=Math.max(H(x,z),C[at].y-.4);
@@ -16047,6 +16059,177 @@ function frame(now){if(window.__edOn){requestAnimationFrame(frame);const _d=Math
 }
 requestAnimationFrame(frame);
 // test hook (Rad Rally): step the simulation without drawing, and read the run's state, for headless play tests
+// ============================================================================================
+// RALLY STAGE · (Rad Rally build 5) a pass turned into a gravel rally stage (window.__RALLY, set at the top: Usui for now)
+//  · SURFACE   the road is loose gravel (packed snow over it in the SNOW weather): its own painted texture, no lane lines,
+//              and a gravel verge beside it out to BAND, fading into the grass. The driving itself is unchanged.
+//  · RAILS     guard rails only where the ground falls away hard beside the road (the drops). There the rail is the old
+//              solid barrier at the road edge; everywhere else the car can run out onto the verge.
+//  · TREES     a front row of cedars right behind the verge (ROW m out), and they're solid: hit one and you stop.
+//  · RESET     past OUT you're off the stage: a quick fade and the car is put back on the road where you left it.
+//  · CROWD     spectators at the corners, on the outside of the verge behind red-and-white tape (the tape stops a car).
+// ============================================================================================
+(()=>{const R=window.__RALLY;if(!R||!window.__FR)return;
+ const wide=i=>window.__wideAt?(__wideAt(i)||0):0,bank=(x,z)=>{try{return animeBank.at(x,z)}catch(e){return 0}};
+ const G=()=>window.akinaGround,HM=(x,z)=>{const g=G();return g.HM?g.HM(x,z):g.H(x,z)};
+ let seed=97531;const rnd=()=>((seed=(seed*16807)%2147483647)/2147483647);
+ const side=i=>{const t=tangents[i];return {x:-t.z,z:t.x}};
+ // ---------------------------------------------------------------- the drops: where the ground beside the verge falls away
+ let DROP=null;
+ function drops(){if(DROP)return DROP;const g=G();if(!R.ready||!g||!g.HM||!centers.length)return null;
+  const n=centers.length,raw=[new Uint8Array(n),new Uint8Array(n)];
+  for(let i=0;i<n;i++){const p=centers[i],s=side(i),w=wide(i);
+   for(const sg of [-1,1]){let mn=1e9;for(let d=R.BAND;d<=R.BAND+12;d+=1.5){const x=p.x+s.x*sg*(d+w),z=p.z+s.z*sg*(d+w);mn=Math.min(mn,HM(x,z)-(p.y+bank(x,z)))}
+    if(mn<-4)raw[sg>0?1:0][i]=1}}
+  // grow each drop a little either way (the rail starts before the edge does), and drop the odd stray sample
+  const out=[new Uint8Array(n),new Uint8Array(n)],m=window.M_PER_INDEX||1.6,grow=Math.round(16/m),minRun=Math.max(2,Math.round(3/m));
+  for(let k=0;k<2;k++){const a=raw[k];let i=0;while(i<n){if(!a[i]){i++;continue}let j=i;while(j<n&&a[j])j++;if(j-i>=minRun)for(let q=Math.max(0,i-grow);q<Math.min(n,j+grow);q++)out[k][q]=1;i=j}}
+  DROP=out;let c=0;for(const a of out)for(const v of a)c+=v;R.dropShare=+(c/(2*n)).toFixed(3);return DROP}
+ R.railAt=(i,sg)=>{const D=drops();if(!D)return true;return !!D[sg>0?1:0][Math.max(0,Math.min(centers.length-1,i))]};
+ R.railXZ=(x,z)=>{const q=nearestInfo(x,z),i=q.index,p=centers[i],s=side(i);return R.railAt(i,Math.sign((x-p.x)*s.x+(z-p.z)*s.z)||1)};
+ // ---------------------------------------------------------------- the corners the crowd stands at (handed to the crowd)
+ let CORN=null;
+ function corners(){if(CORN)return CORN;if(!drops())return [];const T=tangents,S=8,out=[],used=[],score=[],m=window.M_PER_INDEX||1.6;
+  for(let i=Math.round(60/m);i<N-Math.round(40/m);i++){const a=T[i-S],b=T[i+S];score.push([Math.abs(a.x*b.z-a.z*b.x),i])}
+  score.sort((x,y)=>y[0]-x[0]);
+  const ok=(i,sg)=>{if(R.railAt(i,sg))return false;let lo=1e9,hi=-1e9;for(const d of [-3,0,3]){const j=Math.max(0,Math.min(N,i+d)),c=centers[j],sd=side(j),dd=R.crowd.dist+wide(j),x=c.x+sd.x*sg*dd,z=c.z+sd.z*sg*dd,v=HM(x,z)-(c.y+bank(x,z));lo=Math.min(lo,v);hi=Math.max(hi,v)}return lo>-.6&&hi<3};
+  for(const [s,i] of score){if(out.length>=R.crowd.n)break;if(s<.08)break;if(used.some(u=>Math.abs(u-i)<R.crowd.gap))continue;
+   const a=T[i-S],b=T[i+S],sd=side(i),inside=Math.sign((b.x-a.x)*sd.x+(b.z-a.z)*sd.z)||1;
+   // the outside of the bend first (they watch you come at them), the inside if the outside drops away
+   const sg=ok(i,-inside)?-inside:ok(i,inside)?inside:0;if(!sg)continue;used.push(i);out.push({i,inside:sg})}
+  CORN=out.sort((x,y)=>x.i-y.i);return CORN}
+ R.crowd={n:16,gap:Math.round(70/(window.M_PER_INDEX||1.6)),dist:R.BAND+2.2,per:[5,8],push:R.BAND+1.4-7.95,corners};
+ // ---------------------------------------------------------------- the gravel (and snow) textures
+ const SNOW=(()=>{try{return new URLSearchParams(location.search).get('wx')==='snow'}catch(e){return false}})()||(()=>{try{return JSON.parse(localStorage.getItem('radRallyPractice')||'{}').wx==='snow'&&/[?&]prac=1/.test(location.search)&&!new URLSearchParams(location.search).get('wx')}catch(e){return false}})();
+ function roadTex(snow){const S=1024,c=document.createElement('canvas');c.width=c.height=S;const g=c.getContext('2d');const r=(a,b)=>a+rnd()*(b-a),PX=S/9.7;
+  const wxOf=x=>(x/S-.5)*9.7,lane=wx=>Math.exp(-Math.pow((Math.abs(wx)-.82)/.34,2));   // the two worn wheel lines down the middle
+  const dot=(x,y,rad,fill)=>{g.fillStyle=fill;for(const oy of [-S,0,S]){if(y+oy<-rad||y+oy>S+rad)continue;g.beginPath();g.arc(x,y+oy,rad,0,7);g.fill()}};
+  if(!snow){
+   g.fillStyle='#9a8262';g.fillRect(0,0,S,S);
+   for(let i=0;i<60;i++){const x=r(0,S),y=r(0,S),rad=r(40,160),gr=g.createRadialGradient(x,y,0,x,y,rad),col=rnd()<.5?'116,101,82':'160,146,124';gr.addColorStop(0,`rgba(${col},${r(.12,.25)})`);gr.addColorStop(1,`rgba(${col},0)`);g.fillStyle=gr;for(const oy of [-S,0,S])g.fillRect(x-rad,y-rad+oy,rad*2,rad*2)}
+   // the wheel lines: packed hard and darker, swept nearly clean of loose stones
+   const img=g.getImageData(0,0,S,S),D=img.data;for(let x=0;x<S;x++){const k=lane(wxOf(x))*.16;if(k<.01)continue;for(let y=0;y<S;y++){const o=(y*S+x)*4;D[o]*=1-k;D[o+1]*=1-k;D[o+2]*=1-k*.9}}g.putImageData(img,0,0);
+   // fine gravel all over, thicker on the crown and in the loose ridges at the edges, thin in the wheel lines
+   for(let i=0;i<70000;i++){const x=r(0,S),wx=wxOf(x),keep=1-lane(wx)*.8+(Math.abs(wx)>3.9?.6:0);if(rnd()>keep)continue;const v=rnd(),c2=v<.4?r(70,100):v<.85?r(130,170):r(185,215);
+    dot(x,r(0,S),r(.7,2.1),`rgba(${c2+8|0},${c2|0},${c2-12|0},${r(.45,.9)})`)}
+   // pebbles: a shadow, the stone, a glint
+   for(let i=0;i<2600;i++){const x=r(0,S),wx=wxOf(x);if(rnd()<lane(wx)*.85)continue;const y=r(0,S),rad=r(2,4.6),v=r(110,190)|0;
+    dot(x+1,y+1.3,rad,'rgba(45,38,30,.5)');dot(x,y,rad,`rgb(${v+10},${v},${v-14})`);dot(x-rad*.3,y-rad*.3,rad*.4,'rgba(255,250,240,.35)')}
+  }else{
+   g.fillStyle='#e4e9f1';g.fillRect(0,0,S,S);
+   for(let i=0;i<50;i++){const x=r(0,S),y=r(0,S),rad=r(40,150),gr=g.createRadialGradient(x,y,0,x,y,rad),col=rnd()<.6?'205,214,228':'250,252,255';gr.addColorStop(0,`rgba(${col},${r(.3,.6)})`);gr.addColorStop(1,`rgba(${col},0)`);g.fillStyle=gr;for(const oy of [-S,0,S])g.fillRect(x-rad,y-rad+oy,rad*2,rad*2)}
+   // packed, icy wheel lines with the gravel showing through
+   for(let x=0;x<S;x++){const k=lane(wxOf(x));if(k<.05)continue;g.fillStyle=`rgba(150,160,176,${k*.45})`;g.fillRect(x,0,1,S)}
+   for(let i=0;i<9000;i++){const x=r(0,S),k=lane(wxOf(x));if(rnd()>k)continue;const v=r(90,140)|0;dot(x,r(0,S),r(.7,1.8),`rgba(${v+8},${v},${v-6},${r(.3,.7)})`)}
+   for(let i=0;i<5000;i++)dot(r(0,S),r(0,S),r(.6,1.5),rnd()<.5?'rgba(255,255,255,.9)':'rgba(180,195,220,.5)')}
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;try{t.anisotropy=renderer.capabilities.getMaxAnisotropy()}catch(e){t.anisotropy=8}return t}
+ function vergeTex(snow){const S=256,c=document.createElement('canvas');c.width=c.height=S;const g=c.getContext('2d');const r=(a,b)=>a+rnd()*(b-a);
+  const dot=(x,y,rad,fill)=>{g.fillStyle=fill;for(const ox of [-S,0,S])for(const oy of [-S,0,S]){g.beginPath();g.arc(x+ox,y+oy,rad,0,7);g.fill()}};
+  g.fillStyle=snow?'#e8edf4':'#8e7658';g.fillRect(0,0,S,S);
+  for(let i=0;i<(snow?600:2200);i++){const v=snow?r(200,255)|0:r(85,200)|0;dot(r(0,S),r(0,S),r(.8,2.6),snow?`rgba(${v},${v},${Math.min(255,v+8)},.7)`:`rgba(${v+8},${v},${v-12},${r(.5,.95)})`)}
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t}
+ // ---------------------------------------------------------------- the road itself
+ function dressRoad(){if(typeof asphalt==='undefined')return false;
+  try{window.__roadLook&&__roadLook('now')}catch(e){}
+  asphalt.map=roadTex(SNOW);asphalt.bumpMap=asphalt.map;asphalt.bumpScale=SNOW?.15:.5;asphalt.roughness=1;
+  // the colour the sky module multiplies in: near white (the texture carries the gravel's own colour), a little cool at sunset
+  // the colour the game multiplies in (__roadTint, every frame): worked out here from the light, so the gravel reads as
+  // gravel at any time of day. Cool against the red of sunrise / sunset, warm and light by day, darker in the wet.
+  if(!R.tintSet){R.tintSet=true;const COOL=[.66,.9,1.32],DAY=[1.5,1.28,1.02],WET=[.9,.82,.72],NIGHT=[1.05,1.02,1];
+   const tint=()=>{if(SNOW)return [1,1,1.03];const w=window.__tofuWeather;if(w==='rain')return WET;if(w==='sunset')return window.__lampsOn?NIGHT:COOL;
+    const k=Math.min(1,(window.__dayK||0)*1.6);return [0,1,2].map(q=>COOL[q]+(DAY[q]-COOL[q])*k)};
+   for(const n of ['__roadTint','__roadDay','__roadSnow'])Object.defineProperty(window,n,{configurable:true,get:tint,set(){}});
+   Object.defineProperty(window,'__roadStorm',{configurable:true,get:()=>SNOW?0xb8bcc4:0x6f6458,set(){}})}
+  asphalt.color.setRGB(...window.__roadTint,THREE.LinearSRGBColorSpace);asphalt.needsUpdate=true;
+  try{yellowPaint.visible=false;whitePaint.visible=false}catch(e){}   // a gravel road has no lines
+  hidePaint();return true}
+ // no tarmac paint or rubber on gravel: the hairpin markings (red bars, yellow lines, words, drains, poles) and the dark
+ // drift marks are laid again whenever the road is, so they're looked for every second
+ function hidePaint(){if(typeof tougeWorld==='undefined')return;tougeWorld.traverse(o=>{if((o.name==='roadMarks'||o.name==='frRubber')&&o.visible)o.visible=false;
+  if(o.isMesh&&o.visible&&(o.material===yellowPaint||o.material===whitePaint))o.visible=false;
+  if(o.isMesh&&o.visible&&o.material&&!Array.isArray(o.material)&&o.material.color&&!o.material.map&&[0x77746a,0x53515b,0x9c9192].includes((o.material.userData.locC||o.material.color).getHex()))o.visible=false})}   // the grey tarmac shoulder: the gravel verge takes its place
+ setInterval(()=>{if(built)try{hidePaint()}catch(e){}},1000);
+ // ---------------------------------------------------------------- the verge: gravel from the road edge out to BAND, fading into the grass
+ function verge(root){const P=[],U=[],Cc=[],I=[],m=window.M_PER_INDEX||1.6,step=Math.max(1,Math.round(1.6/m)),OFF=[4.55,5.6,6.8,R.BAND-.4,R.BAND+.5,R.BAND+1.3],AL=[1,1,1,1,.55,0];
+  for(const sg of [-1,1]){let prev=-1;
+   for(let i=0;i<=N;i+=step){const p=centers[i],s=side(i),w=wide(i),rail=R.railAt(i,sg),row=[];
+    for(let k=0;k<OFF.length;k++){const d=rail?Math.min(OFF[k],5.4):OFF[k],x=p.x+s.x*sg*(d+w),z=p.z+s.z*sg*(d+w);let y=HM(x,z)+.045;if(k===0)y=Math.max(y,p.y+bank(x,z)-.04);
+     P.push(x,y,z);U.push(x/2.6,z/2.6);Cc.push(1,1,1,rail&&k>2?0:AL[k]);row.push(P.length/3-1)}
+    if(prev>=0)for(let k=0;k<OFF.length-1;k++){const a=prev+k,b=prev+k+1,c=row[k],d=row[k+1];if(sg>0)I.push(a,b,c,b,d,c);else I.push(a,c,b,b,c,d)}
+    prev=row[0]}}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setAttribute('color',new THREE.Float32BufferAttribute(Cc,4));g.setIndex(I);g.computeVertexNormals();
+  const mt=new THREE.MeshLambertMaterial({map:vergeTex(SNOW),vertexColors:true,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,side:THREE.DoubleSide});
+  const me=new THREE.Mesh(g,mt);me.name='rallyVerge';me.receiveShadow=true;me.renderOrder=1;me.userData.keep=true;me.userData.flatDecal=true;root.add(me)}
+ // ---------------------------------------------------------------- the front row of trees (solid)
+ const TREES=[],HC=8,hash=new Map(),hk=(i,j)=>i*73856093^j*19349663;
+ const addTree=(x,z,r)=>{const t={x,z,r};TREES.push(t);const k=hk(Math.floor(x/HC),Math.floor(z/HC));let l=hash.get(k);if(!l)hash.set(k,l=[]);l.push(t)};
+ function trees(root){const m=window.M_PER_INDEX||1.6,P=[],CN=corners(),g=G();
+  const crowdNear=(i,sg)=>CN.some(c=>c.inside===sg&&Math.abs(c.i-i)*m<16),ends=i=>i*m<34||(N-i)*m<30;
+  for(const sg of [-1,1]){let i=Math.round(rnd()*4);
+   while(i<N){const step=3.2+rnd()*3.4;i+=Math.max(1,Math.round(step/m));if(i>=N)break;
+    if(rnd()<.14||R.railAt(i,sg)||crowdNear(i,sg)||ends(i))continue;
+    const p=centers[i],s=side(i),t=tangents[i],d=R.ROW+wide(i)+(rnd()-.35)*1.1,a=(rnd()-.5)*1.2,x=p.x+s.x*sg*d+t.x*a,z=p.z+s.z*sg*d+t.z*a;
+    const nn=g.near(x,z,R.ROW+4);if(nn&&nn.d<R.ROW-.8)continue;   // never in another stretch's verge (hairpins)
+    const y=HM(x,z);if(y<p.y-2.5)continue;const k=.85+rnd()*.45;P.push([x,y-.25,z,k]);addTree(x,z,.36*k)}}
+  // tall cedars: a bare trunk you can see the bottom of, then the dark cone
+  const trunk=new THREE.CylinderGeometry(.26,.4,4.4,7);trunk.translate(0,2.2,0);const cone=new THREE.ConeGeometry(1.75,11,8);cone.translate(0,8.4,0);
+  const lo=new THREE.ConeGeometry(2.1,3.4,8);lo.translate(0,4.2,0);
+  const see=window.__seeThrough||(x=>x),leaf=see(new THREE.MeshLambertMaterial({color:SNOW?0x2c4a3a:0x1f4a2c})),leaf2=see(new THREE.MeshLambertMaterial({color:SNOW?0x355546:0x24542f})),bark=new THREE.MeshLambertMaterial({color:0x4b3426});
+  const it=new THREE.InstancedMesh(trunk,bark,P.length),ic=new THREE.InstancedMesh(cone,leaf,P.length),il=new THREE.InstancedMesh(lo,leaf2,P.length),M=new THREE.Matrix4(),Q=new THREE.Quaternion(),E=new THREE.Euler(),S=new THREE.Vector3(),V=new THREE.Vector3();
+  P.forEach(([x,y,z,k],j)=>{E.set((rnd()-.5)*.04,rnd()*6.28,(rnd()-.5)*.04);Q.setFromEuler(E);S.set(k,k*(.92+rnd()*.25),k);V.set(x,y,z);M.compose(V,Q,S);it.setMatrixAt(j,M);ic.setMatrixAt(j,M);il.setMatrixAt(j,M)});
+  for(const o of [it,ic,il]){o.castShadow=true;o.receiveShadow=true;o.computeBoundingSphere();root.add(o)}
+  R.trees=P.length}
+ // ---------------------------------------------------------------- the crowd's tape (and it's solid)
+ const TAPE=[];
+ function tape(root){const m=window.M_PER_INDEX||1.6,CN=corners(),postG=new THREE.CylinderGeometry(.035,.035,1.15,5);postG.translate(0,.575,0);
+  const postM=new THREE.MeshLambertMaterial({color:0xd8d2c4}),tc=document.createElement('canvas');tc.width=64;tc.height=8;{const x=tc.getContext('2d');for(let k=0;k<4;k++){x.fillStyle=k%2?'#f4f2ec':'#e0242c';x.fillRect(k*16,0,16,8)}}
+  const tt=new THREE.CanvasTexture(tc);tt.wrapS=THREE.RepeatWrapping;tt.colorSpace=THREE.SRGBColorSpace;const tapeM=new THREE.MeshBasicMaterial({map:tt,side:THREE.DoubleSide});
+  const posts=[];
+  for(const c of CN){const half=Math.round(15/m),pts=[];
+   for(let i=Math.max(1,c.i-half);i<=Math.min(N-1,c.i+half);i+=Math.max(1,Math.round(3/m))){const p=centers[i],s=side(i),d=R.BAND+.9+wide(i),x=p.x+s.x*c.inside*d,z=p.z+s.z*c.inside*d;pts.push({x,y:HM(x,z),z})}
+   if(pts.length<2)continue;for(const q of pts)posts.push(q);
+   const v=[],uv=[],ix=[];let run=0;pts.forEach((q,k)=>{if(k)run+=Math.hypot(q.x-pts[k-1].x,q.z-pts[k-1].z);for(const h of [.86,.98]){v.push(q.x,q.y+h,q.z);uv.push(run/1.2,h>.9?1:0)}if(k){const b=(k-1)*2;ix.push(b,b+1,b+2,b+1,b+3,b+2)}
+    if(k)TAPE.push([pts[k-1].x,pts[k-1].z,q.x,q.z])});
+   const gg=new THREE.BufferGeometry();gg.setAttribute('position',new THREE.Float32BufferAttribute(v,3));gg.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));gg.setIndex(ix);root.add(new THREE.Mesh(gg,tapeM))}
+  const ip=new THREE.InstancedMesh(postG,postM,posts.length),M=new THREE.Matrix4();posts.forEach((q,k)=>{M.makeTranslation(q.x,q.y,q.z);ip.setMatrixAt(k,M)});ip.computeBoundingSphere();root.add(ip)}
+ // ---------------------------------------------------------------- build once the ground is there
+ let built=false;
+ let seen=0;const iv=setInterval(()=>{if(built)return clearInterval(iv);const g=G();if(!g||!g.HM||!g.near||typeof tougeWorld==='undefined'||!centers.length||!window.__wideAt||typeof courseChosen==='undefined'||!courseChosen)return;
+  if(++seen<3)return;R.ready=true;if(!drops())return;
+  built=true;clearInterval(iv);const root=new THREE.Group();root.name='rallyStage';root.userData.keep=true;
+  try{dressRoad()}catch(e){console.warn('rally road',e)}
+  try{verge(root)}catch(e){console.warn('rally verge',e)}
+  try{trees(root)}catch(e){console.warn('rally trees',e)}
+  try{tape(root)}catch(e){console.warn('rally tape',e)}
+  tougeWorld.add(root);R.root=root;
+  window.__rallyInfo={trees:R.trees,tape:TAPE.length,corners:corners().length,drops:R.dropShare};console.log('AKLOG rally',JSON.stringify(window.__rallyInfo))},300);
+ // the road look again after anything else repaints it (the weather sets it on load)
+ setTimeout(()=>{if(built)try{dressRoad()}catch(e){}},2500);setTimeout(()=>{if(built)try{dressRoad()}catch(e){}},8000);
+ // ---------------------------------------------------------------- the car: trees and tape are solid, past OUT is a reset
+ let hitT=0,fade=null,resetT=-1;
+ const hit=(nx,nz,over,grip)=>{pos.x+=nx*over;pos.z+=nz*over;
+  const fx=-Math.sin(yaw),fz=-Math.cos(yaw),rx=Math.cos(yaw),rz=-Math.sin(yaw),vx=fx*speed+rx*sideVel,vz=fz*speed+rz*sideVel,imp=-(vx*nx+vz*nz);if(imp<=0)return;
+  const f=grip,e=imp>4?.22:0,tx=(vx+nx*imp)*(1-f)+nx*imp*e,tz=(vz+nz*imp)*(1-f)+nz*imp*e;speed=tx*fx+tz*fz;sideVel=tx*rx+tz*rz;
+  const now=performance.now();window.__rmWall=now;if(now-hitT>280&&imp>1.2){hitT=now;const k=Math.min(1,imp/14);try{rivalBumpSound(k)}catch(e){}window.__rumbleHit&&__rumbleHit(imp>9?'crash':'rail',k);camShake=Math.max(camShake||0,.25+k*.6)}
+  if(imp>6){const S=window.__driftState;if(S){S.beta*=.4;S.latch=false}}};
+ function solid(){const fx=-Math.sin(yaw),fz=-Math.cos(yaw);
+  for(const o of [-1.45,0,1.45]){const cx=pos.x+fx*o,cz=pos.z+fz*o,RR=.95,ci=Math.floor(cx/HC),cj=Math.floor(cz/HC);
+   for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const l=hash.get(hk(ci+a,cj+b));if(!l)continue;for(const t of l){const dx=cx-t.x,dz=cz-t.z,d=Math.hypot(dx,dz),mn=RR+t.r;if(d<mn&&d>1e-4)hit(dx/d,dz/d,mn-d,.7)}}
+   for(const [ax,az,bx,bz] of TAPE){const ex=bx-ax,ez=bz-az,l2=ex*ex+ez*ez||1,u=Math.max(0,Math.min(1,((cx-ax)*ex+(cz-az)*ez)/l2)),px=ax+ex*u,pz=az+ez*u,dx=cx-px,dz=cz-pz,d=Math.hypot(dx,dz);
+    if(d<RR&&d>1e-4){// push back towards the road side of the tape
+     const q=nearestInfo(px,pz),c=centers[q.index],toR={x:c.x-px,z:c.z-pz},s=Math.sign(dx*toR.x+dz*toR.z)||1;hit(dx/d*s,dz/d*s,s>0?RR-d:RR+d,.85)}}}}
+ function putBack(){const k=Math.max(2,Math.min(N-2,Math.round(progress)-Math.round(4/(window.M_PER_INDEX||1.6)))),p=centers[k],t=tangents[k];
+  pos.set(p.x,p.y,p.z);yaw=Math.atan2(-t.x,-t.z);speed=0;sideVel=0;steer=0;steerVelocity=0;driftAngle=0;
+  try{car.position.copy(pos);car.rotation.set(0,yaw,0)}catch(e){}window.canyonCamHeading=yaw;const S=window.__driftState;if(S){S.beta=0;S.latch=false}}
+ function offStage(){if(!fade){fade=document.createElement('div');fade.style.cssText='position:fixed;inset:0;z-index:58;pointer-events:none;background:#0c0a12;opacity:0;transition:opacity .22s;display:flex;align-items:center;justify-content:center;font:400 clamp(22px,3vw,46px) Bangers,Impact,sans-serif;letter-spacing:.12em;color:#fff5b8;-webkit-text-stroke:2px #14101c;paint-order:stroke fill';fade.textContent='OFF THE STAGE';document.body.appendChild(fade)}
+  fade.style.opacity=1;resetT=.24;R.resets=(R.resets||0)+1}
+ R.step=dt=>{if(!built||window.__lotOn)return;
+  if(resetT>=0){speed*=.5;sideVel*=.5;resetT-=dt;if(resetT<0){putBack();setTimeout(()=>{if(fade)fade.style.opacity=0},120)}return}
+  solid();
+  const q=nearestInfo(pos.x,pos.z),i=q.index,p=centers[i],s=side(i),off=Math.abs((pos.x-p.x)*s.x+(pos.z-p.z)*s.z);
+  if(off>R.OUT+wide(i)&&countdown<=0&&!finished)offStage()};
+ R.putBack=putBack;R.treeList=TREES;R.tapeList=TAPE;
+})();
 window.__rrTest={step:(n,dt)=>{for(let i=0;i<n;i++){update(dt);updateAudio(dt)}},state:()=>({cd:countdown,sp:speed,el:elapsed,pr:progress,N,fin:finished,x:pos.x,z:pos.z,yaw,i:nearestInfo(pos.x,pos.z).index,d:nearestInfo(pos.x,pos.z).distance}),C:()=>centers};
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();applyRetroPixels(true)});
 } catch(error) {showGameError(error)}
